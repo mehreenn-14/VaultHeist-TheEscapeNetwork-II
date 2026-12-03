@@ -1,5 +1,9 @@
 .vs/
-bin/
-obj/
 *.user
 *.suo
+*.db
+*.opendb
+x64/
+x86/
+Debug/
+Release/
