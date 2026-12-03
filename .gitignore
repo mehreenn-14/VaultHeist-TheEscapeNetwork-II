@@ -9,3 +9,5 @@ Debug/
 Release/
 *.slnx
 *.vcxproj*
+
+*.dll
