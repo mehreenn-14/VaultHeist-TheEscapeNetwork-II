@@ -1,49 +1,111 @@
 #pragma once
+
+#include <string>
+using namespace std;
+
 struct Vertex
 {
-	float x;
-	float y;
-	int id;
-	int label;
+    float x;
+    float y;
+    int id;
+    string label;
 
-	Vertex(float x, float y, int id, int label)
-	{
-		this->x = x;
-		this->y = y;
-		this->id = id;
-		this->label = label;
-	}
+    Vertex()
+    {
+        x = 0.0f;
+        y = 0.0f;
+        id = -1;
+        label = "";
+    }
+
+    Vertex(float newX, float newY, int newId, string newLabel)
+    {
+        x = newX;
+        y = newY;
+        id = newId;
+        label = newLabel;
+    }
 };
 
 struct Edge
 {
-	int id;
-	int weight;
-	int capacity;
-	bool directed;
-	int from;
-	int to;
+    int id;
+    int weight;
+    int capacity;
+    bool directed;
+    int from;
+    int to;
 
-	Edge(int id, int weight, int capacity, bool directed, int from, int to)
-	{
-		this->id = id;
-		this->weight = weight;
-		this->capacity = capacity;
-		this->directed = directed;
-		this->from = from;
-		this->to = to;
-	}		
+    Edge()
+    {
+        id = -1;
+        weight = 0;
+        capacity = 0;
+        directed = false;
+        from = -1;
+        to = -1;
+    }
+
+    Edge(int newId, int newWeight, int newCapacity, bool newDirected, int newFrom, int newTo)
+    {
+        id = newId;
+        weight = newWeight;
+        capacity = newCapacity;
+        directed = newDirected;
+        from = newFrom;
+        to = newTo;
+    }
 };
-
 
 class Graph
 {
-	int* vertices;
-	int* edges;
-	int** adjList;
+private:
+    Vertex* vertices;
+    Edge* edges;
+    int** adjList;
+    int** matrix;
+    int* adjCount;
+    int* adjCapacity;
+    int vCount, eCount, eCapacity;
+
+    void initEmpty();
+    void allocateStorage(int V, int E);
+    void clearMemory();
+    void copyFrom(const Graph& other);
 
 public:
-	Graph(int V);
-	void addEdge(int u, int v);
-	void printGraph();
+    Graph()
+    {
+        initEmpty();
+    }
+
+    Graph(int V, int E)
+    {
+        initEmpty();
+        allocateStorage(V, E);
+    }
+
+    Graph(const Graph& other)
+    {
+        initEmpty();
+        copyFrom(other);
+    }
+
+    Graph& operator=(const Graph& other);
+    ~Graph();
+
+    void addVertex(int newId, string newLabel, float newX, float newY);
+    void addEdge(int f, int t, int w, int c, bool d);
+    void addToAdjList(int v, int neighbour);
+
+    int getVertexCount() const;
+    int getEdgeCount() const;
+    bool hasVertex(int v) const;
+    Vertex getVertex(int index) const;
+    Edge getEdge(int index) const;
+    int getDegree(int v) const;
+    int getMaxDegree() const;
+    int getNeighbourCount(int v) const;
+    int getNeighbour(int v, int idx) const;
+    int getMatrixCell(int r, int c) const;
 };

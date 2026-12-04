@@ -1,0 +1,73 @@
+{
+  "id": "1.1",
+  "title": "Map the City",
+  "act": 1,
+  "objective": "Inspect the graph and answer questions on degree, neighbours and representation.",
+  "maxHeat": 3,
+  "vertices": [
+    { "id": 0, "label": "Vault District", "x": 0.10, "y": 0.50 },
+    { "id": 1, "label": "Harbour",        "x": 0.30, "y": 0.20 },
+    { "id": 2, "label": "Market",         "x": 0.32, "y": 0.78 },
+    { "id": 3, "label": "Rail Yard",      "x": 0.55, "y": 0.45 },
+    { "id": 4, "label": "Old Town",       "x": 0.62, "y": 0.82 },
+    { "id": 5, "label": "Tunnel Gate",    "x": 0.76, "y": 0.22 },
+    { "id": 6, "label": "Airfield",       "x": 0.90, "y": 0.52 }
+  ],
+  "edges": [
+    { "id": 0, "from": 0, "to": 1, "weight": 4, "directed": false },
+    { "id": 1, "from": 0, "to": 2, "weight": 3, "directed": false },
+    { "id": 2, "from": 1, "to": 3, "weight": 5, "directed": false },
+    { "id": 3, "from": 1, "to": 5, "weight": 6, "directed": false },
+    { "id": 4, "from": 2, "to": 3, "weight": 2, "directed": false },
+    { "id": 5, "from": 2, "to": 4, "weight": 4, "directed": false },
+    { "id": 6, "from": 3, "to": 4, "weight": 3, "directed": false },
+    { "id": 7, "from": 3, "to": 5, "weight": 7, "directed": false },
+    { "id": 8, "from": 5, "to": 6, "weight": 5, "directed": false }
+  ],
+  "questions": [
+    {
+      "type": "degree",
+      "text": "What is the degree of Rail Yard (vertex 3)?",
+      "vertex": 3,
+      "expectedNumber": 4
+    },
+    {
+      "type": "degree",
+      "text": "What is the degree of Airfield (vertex 6)?",
+      "vertex": 6,
+      "expectedNumber": 1
+    },
+    {
+      "type": "neighbours",
+      "text": "Select all direct neighbours of Vault District (vertex 0) on the map.",
+      "vertex": 0,
+      "expectedSet": [1, 2]
+    },
+    {
+      "type": "neighbours",
+      "text": "Select all direct neighbours of Market (vertex 2) on the map.",
+      "vertex": 2,
+      "expectedSet": [0, 3, 4]
+    },
+    {
+      "type": "matrix",
+      "text": "What is matrix[0][6] (Vault District to Airfield)?",
+      "row": 0,
+      "col": 6,
+      "expectedNumber": 0
+    },
+    {
+      "type": "matrix",
+      "text": "What is matrix[1][5] (Harbour to Tunnel Gate)?",
+      "row": 1,
+      "col": 5,
+      "expectedNumber": 1
+    },
+    {
+      "type": "choice",
+      "text": "Which representation checks if a street exists between two districts in O(1) time?",
+      "options": ["Adjacency list", "Adjacency matrix", "Edge list"],
+      "expectedOption": 1
+    }
+  ]
+}

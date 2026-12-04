@@ -2,11 +2,17 @@
 #include <iostream>
 #include "StartupScreen.h"
 #include "MainMenuScreen.h"
+#include "CampaignScreen.h"
+#include "LevelScreen.h"
+#include "LevelManager.h"
+#include "Validator.h"
+#include "level1_1.h"
 using namespace std;
 
 const int SCREEN_STARTUP = 0;
 const int SCREEN_MENU = 1;
 const int SCREEN_CAMPAIGN = 2;
+const int SCREEN_LEVEL = 3;
 
 int main()
 {
@@ -22,10 +28,17 @@ int main()
 
     StartupScreen startup((float)winW, (float)winH);
     MainMenuScreen menu((float)winW, (float)winH);
-    if (!startup.load() || !menu.load())
+    CampaignScreen campaign((float)winW, (float)winH);
+    LevelScreen levelScreen((float)winW, (float)winH);
+
+    if (!startup.load() || !menu.load() || !campaign.load() || !levelScreen.load())
     {
         return 1;
     }
+
+    LevelManager levelManager;
+    Level1_1 level11Logic;
+    Validator validator;
 
     int currentScreen = SCREEN_STARTUP;
 
@@ -46,6 +59,14 @@ int main()
             {
                 menu.handleEvent(event, window);
             }
+            else if (currentScreen == SCREEN_CAMPAIGN)
+            {
+                campaign.handleEvent(event, window);
+            }
+            else if (currentScreen == SCREEN_LEVEL)
+            {
+                levelScreen.handleEvent(event, window);
+            }
         }
 
         if (currentScreen == SCREEN_STARTUP)
@@ -61,12 +82,60 @@ int main()
             menu.update();
             if (menu.getResult() == MENU_START_CAMPAIGN)
             {
-                cout << "Start Campaign - switch to the campaign map here" << endl;
+                menu.resetResult();
+                campaign.resetAction();
                 currentScreen = SCREEN_CAMPAIGN;
             }
             else if (menu.getResult() == MENU_EXIT)
             {
                 window.close();
+            }
+        }
+        else if (currentScreen == SCREEN_CAMPAIGN)
+        {
+            campaign.update();
+            int campAction = campaign.getAction();
+            if (campAction == CAMPAIGN_ACTION_BACK)
+            {
+                campaign.resetAction();
+                menu.resetResult();
+                currentScreen = SCREEN_MENU;
+            }
+            else if (campAction == CAMPAIGN_ACTION_PLAY_LEVEL)
+            {
+                int selectedIdx = campaign.getSelectedLevelIndex();
+                campaign.resetAction();
+                if (selectedIdx == 0)
+                {
+                    LevelData* data = levelManager.loadLevel("levels/level_1_1.json");
+                    string errorReason = "";
+                    if (data == nullptr)
+                    {
+                        levelScreen.showError("Could not load levels/level_1_1.json.");
+                    }
+                    else if (!validator.validateLevel(data, errorReason))
+                    {
+                        levelScreen.showError(errorReason);
+                    }
+                    else
+                    {
+                        levelScreen.startLevel(data, &level11Logic);
+                    }
+                    currentScreen = SCREEN_LEVEL;
+                }
+            }
+        }
+        else if (currentScreen == SCREEN_LEVEL)
+        {
+            levelScreen.update();
+            if (levelScreen.getAction() == LEVEL_ACTION_BACK)
+            {
+                if (levelScreen.isLevelCompleted())
+                {
+                    campaign.markLevelCompleted(0, levelScreen.getEarnedStars());
+                }
+                levelScreen.resetAction();
+                currentScreen = SCREEN_CAMPAIGN;
             }
         }
 
@@ -78,6 +147,14 @@ int main()
         else if (currentScreen == SCREEN_MENU)
         {
             menu.draw(window);
+        }
+        else if (currentScreen == SCREEN_CAMPAIGN)
+        {
+            campaign.draw(window);
+        }
+        else if (currentScreen == SCREEN_LEVEL)
+        {
+            levelScreen.draw(window);
         }
         window.display();
     }

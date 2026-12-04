@@ -1,0 +1,513 @@
+#include "GraphRenderer.h"
+#include <cmath>
+using namespace std;
+
+void GraphRenderer::initEmpty()
+{
+    graph = nullptr;
+    font = nullptr;
+    canvasX = 0.0f;
+    canvasY = 0.0f;
+    canvasW = 600.0f;
+    canvasH = 500.0f;
+    nodeRadius = 24.0f;
+    nodePositions = nullptr;
+    vertexStates = nullptr;
+    vertexBadges = nullptr;
+    vertexCapacity = 0;
+    hoveredVertex = -1;
+    focusVertexA = -1;
+    focusVertexB = -1;
+}
+
+void GraphRenderer::clearArrays()
+{
+    delete[] nodePositions;
+    nodePositions = nullptr;
+
+    delete[] vertexStates;
+    vertexStates = nullptr;
+
+    delete[] vertexBadges;
+    vertexBadges = nullptr;
+
+    vertexCapacity = 0;
+}
+
+void GraphRenderer::allocateForGraph()
+{
+    clearArrays();
+    if (graph == nullptr || graph->getVertexCount() <= 0)
+    {
+        return;
+    }
+
+    vertexCapacity = graph->getVertexCount();
+    nodePositions = new sf::Vector2f[vertexCapacity];
+    vertexStates = new int[vertexCapacity];
+    vertexBadges = new string[vertexCapacity];
+
+    for (int i = 0; i < vertexCapacity; i++)
+    {
+        nodePositions[i] = sf::Vector2f(0.0f, 0.0f);
+        vertexStates[i] = VSTATE_NEUTRAL;
+        vertexBadges[i] = "";
+    }
+
+    recomputePositions();
+}
+
+void GraphRenderer::recomputePositions()
+{
+    if (graph == nullptr || nodePositions == nullptr)
+    {
+        return;
+    }
+
+    float minDim = (canvasW < canvasH) ? canvasW : canvasH;
+    nodeRadius = minDim * 0.046f;
+    if (nodeRadius < 18.0f)
+    {
+        nodeRadius = 18.0f;
+    }
+    if (nodeRadius > 30.0f)
+    {
+        nodeRadius = 30.0f;
+    }
+
+    float padX = canvasW * 0.09f;
+    float padTop = canvasH * 0.14f;
+    float padBot = canvasH * 0.14f;
+    float usableW = canvasW - 2.0f * padX;
+    float usableH = canvasH - padTop - padBot;
+
+    for (int i = 0; i < vertexCapacity; i++)
+    {
+        Vertex v = graph->getVertex(i);
+        float px = canvasX + padX + v.x * usableW;
+        float py = canvasY + padTop + v.y * usableH;
+        nodePositions[i] = sf::Vector2f(px, py);
+    }
+}
+
+void GraphRenderer::copyFrom(const GraphRenderer& other)
+{
+    graph = other.graph;
+    font = other.font;
+    canvasX = other.canvasX;
+    canvasY = other.canvasY;
+    canvasW = other.canvasW;
+    canvasH = other.canvasH;
+    nodeRadius = other.nodeRadius;
+    hoveredVertex = other.hoveredVertex;
+    focusVertexA = other.focusVertexA;
+    focusVertexB = other.focusVertexB;
+
+    if (other.vertexCapacity > 0 && other.nodePositions != nullptr)
+    {
+        vertexCapacity = other.vertexCapacity;
+        nodePositions = new sf::Vector2f[vertexCapacity];
+        vertexStates = new int[vertexCapacity];
+        vertexBadges = new string[vertexCapacity];
+        for (int i = 0; i < vertexCapacity; i++)
+        {
+            nodePositions[i] = other.nodePositions[i];
+            vertexStates[i] = other.vertexStates[i];
+            vertexBadges[i] = other.vertexBadges[i];
+        }
+    }
+}
+
+GraphRenderer& GraphRenderer::operator=(const GraphRenderer& other)
+{
+    if (this == &other)
+    {
+        return *this;
+    }
+    clearArrays();
+    copyFrom(other);
+    return *this;
+}
+
+GraphRenderer::~GraphRenderer()
+{
+    clearArrays();
+}
+
+void GraphRenderer::centerText(sf::Text& text, float x, float y) const
+{
+    sf::FloatRect bounds = text.getLocalBounds();
+    text.setOrigin(bounds.left + bounds.width / 2.0f, bounds.top + bounds.height / 2.0f);
+    text.setPosition(x, y);
+}
+
+void GraphRenderer::drawEdgeLine(sf::RenderWindow& window, sf::Vector2f a, sf::Vector2f b, float thickness, sf::Color color) const
+{
+    float dx = b.x - a.x;
+    float dy = b.y - a.y;
+    float len = sqrt(dx * dx + dy * dy);
+    float angle = atan2(dy, dx) * 180.0f / 3.14159265f;
+
+    sf::RectangleShape line(sf::Vector2f(len, thickness));
+    line.setOrigin(0.0f, thickness / 2.0f);
+    line.setPosition(a);
+    line.setRotation(angle);
+    line.setFillColor(color);
+    window.draw(line);
+}
+
+void GraphRenderer::setFont(const sf::Font* newFont)
+{
+    font = newFont;
+}
+
+void GraphRenderer::setArea(float newX, float newY, float newW, float newH)
+{
+    canvasX = newX;
+    canvasY = newY;
+    canvasW = newW;
+    canvasH = newH;
+    recomputePositions();
+}
+
+void GraphRenderer::setGraph(Graph* newGraph)
+{
+    graph = newGraph;
+    hoveredVertex = -1;
+    focusVertexA = -1;
+    focusVertexB = -1;
+    allocateForGraph();
+}
+
+void GraphRenderer::clearStates()
+{
+    if (vertexStates == nullptr || vertexBadges == nullptr)
+    {
+        return;
+    }
+    for (int i = 0; i < vertexCapacity; i++)
+    {
+        vertexStates[i] = VSTATE_NEUTRAL;
+        vertexBadges[i] = "";
+    }
+}
+
+void GraphRenderer::setVertexState(int v, int state, string badge)
+{
+    if (v < 0 || v >= vertexCapacity || vertexStates == nullptr || vertexBadges == nullptr)
+    {
+        return;
+    }
+    vertexStates[v] = state;
+    vertexBadges[v] = badge;
+}
+
+void GraphRenderer::setFocusVertices(int vA, int vB)
+{
+    focusVertexA = vA;
+    focusVertexB = vB;
+}
+
+void GraphRenderer::setHoveredVertex(int v)
+{
+    hoveredVertex = v;
+}
+
+int GraphRenderer::getHoveredVertex() const
+{
+    return hoveredVertex;
+}
+
+int GraphRenderer::hitTest(sf::Vector2f point) const
+{
+    if (nodePositions == nullptr)
+    {
+        return -1;
+    }
+    float hitRadius = nodeRadius * 1.25f;
+    float hitRadiusSq = hitRadius * hitRadius;
+
+    for (int i = 0; i < vertexCapacity; i++)
+    {
+        float dx = point.x - nodePositions[i].x;
+        float dy = point.y - nodePositions[i].y;
+        if (dx * dx + dy * dy <= hitRadiusSq)
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void GraphRenderer::draw(sf::RenderWindow& window) const
+{
+    // Calm dark city-map canvas panel
+    sf::RectangleShape panel(sf::Vector2f(canvasW, canvasH));
+    panel.setPosition(canvasX, canvasY);
+    panel.setFillColor(sf::Color(10, 6, 8, 212));
+    panel.setOutlineThickness(1.8f);
+    panel.setOutlineColor(sf::Color(200, 26, 24, 175));
+    window.draw(panel);
+
+    // Subtle tactical grid lines inside canvas
+    int cols = 6;
+    int rows = 4;
+    for (int c = 1; c < cols; c++)
+    {
+        float gx = canvasX + (canvasW * (float)c) / (float)cols;
+        sf::RectangleShape vline(sf::Vector2f(1.0f, canvasH - 4.0f));
+        vline.setPosition(gx, canvasY + 2.0f);
+        vline.setFillColor(sf::Color(160, 26, 26, 22));
+        window.draw(vline);
+    }
+    for (int r = 1; r < rows; r++)
+    {
+        float gy = canvasY + (canvasH * (float)r) / (float)rows;
+        sf::RectangleShape hline(sf::Vector2f(canvasW - 4.0f, 1.0f));
+        hline.setPosition(canvasX + 2.0f, gy);
+        hline.setFillColor(sf::Color(160, 26, 26, 22));
+        window.draw(hline);
+    }
+
+    // Small header strip inside canvas
+    if (font != nullptr)
+    {
+        sf::Text header;
+        header.setFont(*font);
+        header.setString("CITY ESCAPE NETWORK  |  7 DISTRICTS  |  9 STREETS");
+        unsigned int hSize = (unsigned int)(canvasH * 0.036f);
+        if (hSize < 14) hSize = 14;
+        if (hSize > 22) hSize = 22;
+        header.setCharacterSize(hSize);
+        header.setLetterSpacing(2.5f);
+        header.setFillColor(sf::Color(215, 195, 190, 210));
+        header.setPosition(canvasX + 14.0f, canvasY + 8.0f);
+        window.draw(header);
+    }
+
+    if (graph == nullptr || nodePositions == nullptr)
+    {
+        return;
+    }
+
+    // Draw edges first so vertices sit cleanly on top
+    int E = graph->getEdgeCount();
+    for (int i = 0; i < E; i++)
+    {
+        Edge e = graph->getEdge(i);
+        if (e.from < 0 || e.from >= vertexCapacity || e.to < 0 || e.to >= vertexCapacity)
+        {
+            continue;
+        }
+
+        sf::Vector2f posA = nodePositions[e.from];
+        sf::Vector2f posB = nodePositions[e.to];
+
+        bool isPairFocus = (focusVertexA >= 0 && focusVertexB >= 0) &&
+            ((e.from == focusVertexA && e.to == focusVertexB) || (e.from == focusVertexB && e.to == focusVertexA));
+        bool isIncidentHover = (hoveredVertex >= 0) && (e.from == hoveredVertex || e.to == hoveredVertex);
+        bool isIncidentFocus = (focusVertexA >= 0 && focusVertexB < 0) && (e.from == focusVertexA || e.to == focusVertexA);
+
+        sf::Color edgeColor(125, 130, 140, 210);
+        float edgeThick = 3.0f;
+
+        if (isPairFocus)
+        {
+            edgeColor = sf::Color(250, 205, 65, 245);
+            edgeThick = 5.5f;
+        }
+        else if (isIncidentHover)
+        {
+            edgeColor = sf::Color(105, 180, 255, 240);
+            edgeThick = 4.5f;
+        }
+        else if (isIncidentFocus)
+        {
+            edgeColor = sf::Color(235, 185, 65, 215);
+            edgeThick = 4.2f;
+        }
+
+        drawEdgeLine(window, posA, posB, edgeThick, edgeColor);
+
+        // Weight label pill at the midpoint of the edge
+        sf::Vector2f mid((posA.x + posB.x) / 2.0f, (posA.y + posB.y) / 2.0f);
+        float pillW = nodeRadius * 1.15f;
+        float pillH = nodeRadius * 0.85f;
+        sf::RectangleShape pill(sf::Vector2f(pillW, pillH));
+        pill.setOrigin(pillW / 2.0f, pillH / 2.0f);
+        pill.setPosition(mid);
+        pill.setFillColor(sf::Color(16, 10, 12, 235));
+        pill.setOutlineThickness(1.2f);
+        pill.setOutlineColor(edgeColor);
+        window.draw(pill);
+
+        if (font != nullptr)
+        {
+            sf::Text wText;
+            wText.setFont(*font);
+            wText.setString(to_string(e.weight));
+            unsigned int wSize = (unsigned int)(nodeRadius * 0.72f);
+            if (wSize < 13) wSize = 13;
+            wText.setCharacterSize(wSize);
+            wText.setFillColor(sf::Color(242, 236, 228));
+            centerText(wText, mid.x, mid.y);
+            window.draw(wText);
+        }
+    }
+
+    // Draw vertices with colour + second visual cues (outline, outer ring, badge)
+    for (int i = 0; i < vertexCapacity; i++)
+    {
+        sf::Vector2f pos = nodePositions[i];
+        int state = vertexStates[i];
+        string badge = vertexBadges[i];
+
+        if (i == hoveredVertex && state == VSTATE_NEUTRAL)
+        {
+            state = VSTATE_CANDIDATE;
+            if (badge == "")
+            {
+                badge = "HOVER";
+            }
+        }
+
+        sf::Color fillCol(62, 66, 74);
+        sf::Color outCol(165, 170, 178);
+        float outThick = 2.2f;
+        bool drawOuterRing = false;
+
+        if (state == VSTATE_CURRENT)
+        {
+            fillCol = sf::Color(175, 130, 22);
+            outCol = sf::Color(255, 215, 80);
+            outThick = 3.5f;
+            drawOuterRing = true;
+        }
+        else if (state == VSTATE_CANDIDATE)
+        {
+            fillCol = sf::Color(35, 95, 168);
+            outCol = sf::Color(120, 195, 255);
+            outThick = 3.2f;
+            drawOuterRing = true;
+        }
+        else if (state == VSTATE_PROCESSED)
+        {
+            fillCol = sf::Color(34, 104, 112);
+            outCol = sf::Color(110, 200, 205);
+            outThick = 2.8f;
+        }
+        else if (state == VSTATE_CORRECT)
+        {
+            fillCol = sf::Color(32, 132, 68);
+            outCol = sf::Color(96, 238, 138);
+            outThick = 3.5f;
+            drawOuterRing = true;
+            if (badge == "")
+            {
+                badge = "OK";
+            }
+        }
+        else if (state == VSTATE_WRONG)
+        {
+            fillCol = sf::Color(175, 28, 32);
+            outCol = sf::Color(255, 96, 96);
+            outThick = 3.5f;
+            drawOuterRing = true;
+            if (badge == "")
+            {
+                badge = "X";
+            }
+        }
+
+        if (drawOuterRing)
+        {
+            float ringR = nodeRadius + 6.0f;
+            sf::CircleShape ring(ringR);
+            ring.setOrigin(ringR, ringR);
+            ring.setPosition(pos);
+            ring.setFillColor(sf::Color::Transparent);
+            ring.setOutlineThickness(1.8f);
+            ring.setOutlineColor(outCol);
+            window.draw(ring);
+        }
+
+        sf::CircleShape circle(nodeRadius);
+        circle.setOrigin(nodeRadius, nodeRadius);
+        circle.setPosition(pos);
+        circle.setFillColor(fillCol);
+        circle.setOutlineThickness(outThick);
+        circle.setOutlineColor(outCol);
+        window.draw(circle);
+
+        if (font != nullptr)
+        {
+            // Vertex integer ID inside circle
+            sf::Text idText;
+            idText.setFont(*font);
+            idText.setString(to_string(i));
+            unsigned int idSize = (unsigned int)(nodeRadius * 1.0f);
+            if (idSize < 16) idSize = 16;
+            idText.setCharacterSize(idSize);
+            idText.setFillColor(sf::Color(248, 244, 238));
+            centerText(idText, pos.x, pos.y);
+            window.draw(idText);
+
+            // District name pill below circle
+            Vertex v = graph->getVertex(i);
+            sf::Text labelText;
+            labelText.setFont(*font);
+            labelText.setString(v.label);
+            unsigned int lblSize = (unsigned int)(nodeRadius * 0.72f);
+            if (lblSize < 13) lblSize = 13;
+            if (lblSize > 20) lblSize = 20;
+            labelText.setCharacterSize(lblSize);
+            labelText.setLetterSpacing(1.5f);
+            labelText.setFillColor(sf::Color(240, 234, 228));
+
+            sf::FloatRect lBounds = labelText.getLocalBounds();
+            float lPadX = 8.0f;
+            float lPadY = 4.0f;
+            float lBoxW = lBounds.width + 2.0f * lPadX;
+            float lBoxH = lBounds.height + 2.0f * lPadY + 4.0f;
+            float lY = pos.y + nodeRadius + 16.0f;
+
+            sf::RectangleShape labelBg(sf::Vector2f(lBoxW, lBoxH));
+            labelBg.setOrigin(lBoxW / 2.0f, lBoxH / 2.0f);
+            labelBg.setPosition(pos.x, lY);
+            labelBg.setFillColor(sf::Color(10, 6, 8, 225));
+            labelBg.setOutlineThickness(1.0f);
+            labelBg.setOutlineColor(outCol);
+            window.draw(labelBg);
+
+            centerText(labelText, pos.x, lY);
+            window.draw(labelText);
+
+            // Second-cue state badge above the circle (e.g., TARGET, SEL, OK, X, HOVER)
+            if (badge != "")
+            {
+                sf::Text badgeText;
+                badgeText.setFont(*font);
+                badgeText.setString(badge);
+                unsigned int bSize = (unsigned int)(nodeRadius * 0.62f);
+                if (bSize < 12) bSize = 12;
+                badgeText.setCharacterSize(bSize);
+                badgeText.setLetterSpacing(1.5f);
+                badgeText.setFillColor(sf::Color(12, 8, 10));
+
+                sf::FloatRect bBounds = badgeText.getLocalBounds();
+                float bW = bBounds.width + 12.0f;
+                float bH = bBounds.height + 8.0f;
+                float bY = pos.y - nodeRadius - 15.0f;
+
+                sf::RectangleShape badgePill(sf::Vector2f(bW, bH));
+                badgePill.setOrigin(bW / 2.0f, bH / 2.0f);
+                badgePill.setPosition(pos.x, bY);
+                badgePill.setFillColor(outCol);
+                window.draw(badgePill);
+
+                centerText(badgeText, pos.x, bY);
+                window.draw(badgeText);
+            }
+        }
+    }
+}

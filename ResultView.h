@@ -1,0 +1,72 @@
+#pragma once
+
+#include <SFML/Graphics.hpp>
+#include <string>
+#include "LevelManager.h"
+#include "level1_1.h"
+using namespace std;
+
+// Result view action codes (plain const int, no enums)
+const int RESULT_NONE = 0;
+const int RESULT_RETRY = 1;
+const int RESULT_BACK = 2;
+
+class ResultView
+{
+private:
+    const sf::Font* font;
+
+    float windowW;
+    float windowH;
+
+    bool won;
+    int stars;
+    int mistakes;
+    int heat;
+    int maxHeat;
+    string levelTitle;
+
+    // Dynamically allocated summary rows (one per question)
+    string* refLines;
+    string* expLines;
+    int lineCount;
+
+    // Dynamically allocated buttons: RETRY, BACK, NEXT LEVEL (disabled)
+    sf::RectangleShape* buttons;
+    sf::Text* buttonTexts;
+    string* buttonLabels;
+    bool* buttonEnabled;
+    int buttonCount;
+    int hoveredButton;
+
+    void initEmpty();
+    void clearMemory();
+    void allocateButtons();
+    void layoutButtons();
+    void copyFrom(const ResultView& other);
+    void centerText(sf::Text& text, float x, float y) const;
+    void drawStarShape(sf::RenderWindow& window, float cx, float cy, float outerR, bool filled) const;
+
+public:
+    ResultView()
+    {
+        initEmpty();
+        allocateButtons();
+    }
+
+    ResultView(const ResultView& other)
+    {
+        initEmpty();
+        copyFrom(other);
+    }
+
+    ResultView& operator=(const ResultView& other);
+    ~ResultView();
+
+    void setFont(const sf::Font* newFont);
+    void setWindowSize(float newW, float newH);
+    void populate(const Level1_1* logic);
+
+    int handleEvent(const sf::Event& event, const sf::RenderWindow& window);
+    void draw(sf::RenderWindow& window) const;
+};
