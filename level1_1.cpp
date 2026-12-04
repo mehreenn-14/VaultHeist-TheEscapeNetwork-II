@@ -4,10 +4,8 @@ using namespace std;
 void Level1_1::initEmpty()
 {
     data = nullptr;
+    scoreManager = nullptr;
     currentQuestion = 0;
-    mistakes = 0;
-    heat = 0;
-    maxHeat = 3;
     playerSelection = nullptr;
     selectionCount = 0;
     playerNumber = -1;
@@ -33,10 +31,8 @@ void Level1_1::clearArrays()
 void Level1_1::copyFrom(const Level1_1& other)
 {
     data = other.data; // borrowed pointer
+    scoreManager = other.scoreManager; // borrowed pointer
     currentQuestion = other.currentQuestion;
-    mistakes = other.mistakes;
-    heat = other.heat;
-    maxHeat = other.maxHeat;
     selectionCount = other.selectionCount;
     playerNumber = other.playerNumber;
     playerOption = other.playerOption;
@@ -92,24 +88,30 @@ void Level1_1::setLevelData(LevelData* newData)
     data = newData;
 }
 
+void Level1_1::setScoreManager(ScoreManager* newScoreManager)
+{
+    scoreManager = newScoreManager;
+}
+
 void Level1_1::start()
 {
     clearArrays();
 
     currentQuestion = 0;
-    mistakes = 0;
-    heat = 0;
     playerNumber = -1;
     playerOption = -1;
     status = STATUS_PLAYING;
 
-    if (data == nullptr)
+    int levelMaxHeat = (data != nullptr) ? data->getMaxHeat() : 3;
+    if (scoreManager != nullptr)
     {
-        maxHeat = 3;
-        return;
+        scoreManager->startAttempt(levelMaxHeat);
     }
 
-    maxHeat = data->getMaxHeat();
+    if (data == nullptr)
+    {
+        return;
+    }
 
     Graph* graph = data->getGraph();
     if (graph != nullptr && graph->getVertexCount() > 0)
@@ -231,11 +233,13 @@ int Level1_1::submit()
         return ANSWER_CORRECT;
     }
 
-    mistakes++;
-    heat++;
-    if (heat >= maxHeat)
+    if (scoreManager != nullptr)
     {
-        status = STATUS_LOST;
+        scoreManager->addMistake();
+        if (scoreManager->isBudgetExhausted())
+        {
+            status = STATUS_LOST;
+        }
     }
     return ANSWER_WRONG;
 }
@@ -277,19 +281,11 @@ void Level1_1::nextQuestion()
 
 int Level1_1::getStars() const
 {
-    if (status != STATUS_WON)
+    if (scoreManager == nullptr)
     {
         return 0;
     }
-    if (mistakes == 0)
-    {
-        return 3;
-    }
-    if (mistakes == 1)
-    {
-        return 2;
-    }
-    return 1;
+    return scoreManager->calculateStars(status == STATUS_WON);
 }
 
 LevelData* Level1_1::getData() const
@@ -314,17 +310,29 @@ int Level1_1::getQuestionCount() const
 
 int Level1_1::getMistakes() const
 {
-    return mistakes;
+    if (scoreManager == nullptr)
+    {
+        return 0;
+    }
+    return scoreManager->getMistakes();
 }
 
 int Level1_1::getHeat() const
 {
-    return heat;
+    if (scoreManager == nullptr)
+    {
+        return 0;
+    }
+    return scoreManager->getHeat();
 }
 
 int Level1_1::getMaxHeat() const
 {
-    return maxHeat;
+    if (scoreManager == nullptr)
+    {
+        return (data != nullptr) ? data->getMaxHeat() : 3;
+    }
+    return scoreManager->getMaxHeat();
 }
 
 int Level1_1::getStatus() const

@@ -104,9 +104,25 @@ void LevelData::initEmpty()
     objective = "";
     act = 1;
     maxHeat = 3;
+    levelKind = LEVEL_QUIZ;
+    startVertex = 0;
+    showWeights = true;
     g = nullptr;
     questions = nullptr;
     qcount = 0;
+    expectedBfsOrder = nullptr;
+    expectedBfsOrderCount = 0;
+    expectedBfsParent = nullptr;
+    expectedBfsParentCount = 0;
+    expectedDfsOrder = nullptr;
+    expectedDfsOrderCount = 0;
+    expectedDfsParent = nullptr;
+    expectedDfsParentCount = 0;
+    expectedComponentId = nullptr;
+    expectedComponentIdCount = 0;
+    expectedHasCycle = false;
+    expectedCycleEdges = nullptr;
+    expectedCycleEdgesCount = 0;
 }
 
 void LevelData::clear()
@@ -117,6 +133,49 @@ void LevelData::clear()
     delete[] questions;
     questions = nullptr;
     qcount = 0;
+
+    delete[] expectedBfsOrder;
+    expectedBfsOrder = nullptr;
+    expectedBfsOrderCount = 0;
+
+    delete[] expectedBfsParent;
+    expectedBfsParent = nullptr;
+    expectedBfsParentCount = 0;
+
+    delete[] expectedDfsOrder;
+    expectedDfsOrder = nullptr;
+    expectedDfsOrderCount = 0;
+
+    delete[] expectedDfsParent;
+    expectedDfsParent = nullptr;
+    expectedDfsParentCount = 0;
+
+    delete[] expectedComponentId;
+    expectedComponentId = nullptr;
+    expectedComponentIdCount = 0;
+
+    delete[] expectedCycleEdges;
+    expectedCycleEdges = nullptr;
+    expectedCycleEdgesCount = 0;
+
+    expectedHasCycle = false;
+}
+
+void LevelData::copyIntArray(int*& dest, int& destCount, const int* src, int srcCount)
+{
+    delete[] dest;
+    dest = nullptr;
+    destCount = 0;
+
+    if (src != nullptr && srcCount > 0)
+    {
+        destCount = srcCount;
+        dest = new int[destCount];
+        for (int i = 0; i < destCount; i++)
+        {
+            dest[i] = src[i];
+        }
+    }
 }
 
 void LevelData::copyFrom(const LevelData& other)
@@ -126,6 +185,10 @@ void LevelData::copyFrom(const LevelData& other)
     objective = other.objective;
     act = other.act;
     maxHeat = other.maxHeat;
+    levelKind = other.levelKind;
+    startVertex = other.startVertex;
+    showWeights = other.showWeights;
+    expectedHasCycle = other.expectedHasCycle;
 
     if (other.g != nullptr)
     {
@@ -150,6 +213,13 @@ void LevelData::copyFrom(const LevelData& other)
         questions = nullptr;
         qcount = 0;
     }
+
+    copyIntArray(expectedBfsOrder, expectedBfsOrderCount, other.expectedBfsOrder, other.expectedBfsOrderCount);
+    copyIntArray(expectedBfsParent, expectedBfsParentCount, other.expectedBfsParent, other.expectedBfsParentCount);
+    copyIntArray(expectedDfsOrder, expectedDfsOrderCount, other.expectedDfsOrder, other.expectedDfsOrderCount);
+    copyIntArray(expectedDfsParent, expectedDfsParentCount, other.expectedDfsParent, other.expectedDfsParentCount);
+    copyIntArray(expectedComponentId, expectedComponentIdCount, other.expectedComponentId, other.expectedComponentIdCount);
+    copyIntArray(expectedCycleEdges, expectedCycleEdgesCount, other.expectedCycleEdges, other.expectedCycleEdgesCount);
 }
 
 LevelData& LevelData::operator=(const LevelData& other)
@@ -175,6 +245,21 @@ void LevelData::setMeta(string newId, string newTitle, string newObjective, int 
     objective = newObjective;
     act = newAct;
     maxHeat = newMaxHeat;
+}
+
+void LevelData::setLevelKind(int newLevelKind)
+{
+    levelKind = newLevelKind;
+}
+
+void LevelData::setStartVertex(int newStartVertex)
+{
+    startVertex = newStartVertex;
+}
+
+void LevelData::setShowWeights(bool newShowWeights)
+{
+    showWeights = newShowWeights;
 }
 
 void LevelData::setGraph(Graph* newGraph)
@@ -209,6 +294,29 @@ void LevelData::setQuestion(int index, const Question& newQuestion)
     questions[index] = newQuestion;
 }
 
+void LevelData::setExpectedBfs(const int* newOrder, int newOrderCount, const int* newParent, int newParentCount)
+{
+    copyIntArray(expectedBfsOrder, expectedBfsOrderCount, newOrder, newOrderCount);
+    copyIntArray(expectedBfsParent, expectedBfsParentCount, newParent, newParentCount);
+}
+
+void LevelData::setExpectedDfs(const int* newOrder, int newOrderCount, const int* newParent, int newParentCount)
+{
+    copyIntArray(expectedDfsOrder, expectedDfsOrderCount, newOrder, newOrderCount);
+    copyIntArray(expectedDfsParent, expectedDfsParentCount, newParent, newParentCount);
+}
+
+void LevelData::setExpectedComponentId(const int* newCompId, int newCount)
+{
+    copyIntArray(expectedComponentId, expectedComponentIdCount, newCompId, newCount);
+}
+
+void LevelData::setExpectedCycle(bool newHasCycle, const int* newCycleEdges, int newCycleEdgeCount)
+{
+    expectedHasCycle = newHasCycle;
+    copyIntArray(expectedCycleEdges, expectedCycleEdgesCount, newCycleEdges, newCycleEdgeCount);
+}
+
 string LevelData::getId() const
 {
     return id;
@@ -234,6 +342,21 @@ int LevelData::getMaxHeat() const
     return maxHeat;
 }
 
+int LevelData::getLevelKind() const
+{
+    return levelKind;
+}
+
+int LevelData::getStartVertex() const
+{
+    return startVertex;
+}
+
+bool LevelData::getShowWeights() const
+{
+    return showWeights;
+}
+
 Graph* LevelData::getGraph() const
 {
     return g;
@@ -252,6 +375,71 @@ const Question& LevelData::getQuestion(int index) const
 int LevelData::getQuestionCount() const
 {
     return qcount;
+}
+
+const int* LevelData::getExpectedBfsOrder() const
+{
+    return expectedBfsOrder;
+}
+
+int LevelData::getExpectedBfsOrderCount() const
+{
+    return expectedBfsOrderCount;
+}
+
+const int* LevelData::getExpectedBfsParent() const
+{
+    return expectedBfsParent;
+}
+
+int LevelData::getExpectedBfsParentCount() const
+{
+    return expectedBfsParentCount;
+}
+
+const int* LevelData::getExpectedDfsOrder() const
+{
+    return expectedDfsOrder;
+}
+
+int LevelData::getExpectedDfsOrderCount() const
+{
+    return expectedDfsOrderCount;
+}
+
+const int* LevelData::getExpectedDfsParent() const
+{
+    return expectedDfsParent;
+}
+
+int LevelData::getExpectedDfsParentCount() const
+{
+    return expectedDfsParentCount;
+}
+
+const int* LevelData::getExpectedComponentId() const
+{
+    return expectedComponentId;
+}
+
+int LevelData::getExpectedComponentIdCount() const
+{
+    return expectedComponentIdCount;
+}
+
+bool LevelData::getExpectedHasCycle() const
+{
+    return expectedHasCycle;
+}
+
+const int* LevelData::getExpectedCycleEdges() const
+{
+    return expectedCycleEdges;
+}
+
+int LevelData::getExpectedCycleEdgesCount() const
+{
+    return expectedCycleEdgesCount;
 }
 
 // ===================== LevelManager =====================
@@ -322,29 +510,44 @@ LevelData* LevelManager::loadLevel(string path)
     }
     reader.readInt("act", 0, fullEnd, levelAct);
 
-    // Locate vertices, edges, and questions arrays
+    bool levelShowWeights = true;
+    reader.readBool("showWeights", 0, fullEnd, levelShowWeights);
+
+    // Locate vertices and edges arrays
     int vBegin = 0, vEnd = 0;
     int eBegin = 0, eEnd = 0;
-    int qBegin = 0, qEnd = 0;
     if (!reader.getArrayRange("vertices", 0, fullEnd, vBegin, vEnd) ||
-        !reader.getArrayRange("edges", 0, fullEnd, eBegin, eEnd) ||
-        !reader.getArrayRange("questions", 0, fullEnd, qBegin, qEnd))
+        !reader.getArrayRange("edges", 0, fullEnd, eBegin, eEnd))
     {
-        cout << "LevelManager error: missing vertices, edges, or questions array in " << path << endl;
+        cout << "LevelManager error: missing vertices or edges array in " << path << endl;
         return nullptr;
     }
 
+    int qBegin = 0, qEnd = 0;
+    bool hasQuestions = reader.getArrayRange("questions", 0, fullEnd, qBegin, qEnd);
+
     int vCount = reader.countObjects(vBegin, vEnd);
     int eCount = reader.countObjects(eBegin, eEnd);
-    int qCount = reader.countObjects(qBegin, qEnd);
-    if (vCount <= 0 || eCount < 0 || qCount <= 0)
+    if (vCount <= 0 || eCount < 0)
     {
-        cout << "LevelManager error: invalid object counts in " << path << endl;
+        cout << "LevelManager error: invalid vertex or edge counts in " << path << endl;
         return nullptr;
+    }
+
+    int qCount = 0;
+    if (hasQuestions)
+    {
+        qCount = reader.countObjects(qBegin, qEnd);
+        if (qCount <= 0)
+        {
+            cout << "LevelManager error: invalid question count in " << path << endl;
+            return nullptr;
+        }
     }
 
     LevelData* level = new LevelData();
     level->setMeta(levelId, levelTitle, levelObj, levelAct, levelMaxHeat);
+    level->setShowWeights(levelShowWeights);
 
     Graph* graph = new Graph(vCount, eCount);
     level->setGraph(graph);
@@ -421,108 +624,174 @@ LevelData* LevelManager::loadLevel(string path)
         return nullptr;
     }
 
-    // Fill questions
-    level->allocateQuestions(qCount);
-    pos = qBegin + 1;
-    int qIndex = 0;
-    while (reader.nextObject(pos, qEnd, objBegin, objEnd))
+    if (hasQuestions)
     {
-        string qTypeStr = "";
-        string qText = "";
-        if (!reader.readString("type", objBegin, objEnd, qTypeStr) ||
-            !reader.readString("text", objBegin, objEnd, qText))
+        level->setLevelKind(LEVEL_QUIZ);
+
+        // Fill questions (Level 1.1 quiz format)
+        level->allocateQuestions(qCount);
+        pos = qBegin + 1;
+        int qIndex = 0;
+        while (reader.nextObject(pos, qEnd, objBegin, objEnd))
         {
-            cout << "LevelManager error: malformed question header in " << path << endl;
+            string qTypeStr = "";
+            string qText = "";
+            if (!reader.readString("type", objBegin, objEnd, qTypeStr) ||
+                !reader.readString("text", objBegin, objEnd, qText))
+            {
+                cout << "LevelManager error: malformed question header in " << path << endl;
+                delete level;
+                return nullptr;
+            }
+
+            Question q;
+            q.text = qText;
+
+            if (qTypeStr == "degree")
+            {
+                q.type = Q_DEGREE;
+                if (!reader.readInt("vertex", objBegin, objEnd, q.vertexA) ||
+                    !reader.readInt("expectedNumber", objBegin, objEnd, q.expectedNumber))
+                {
+                    cout << "LevelManager error: malformed degree question in " << path << endl;
+                    delete level;
+                    return nullptr;
+                }
+            }
+            else if (qTypeStr == "neighbours")
+            {
+                q.type = Q_NEIGHBOURS;
+                if (!reader.readInt("vertex", objBegin, objEnd, q.vertexA))
+                {
+                    cout << "LevelManager error: missing vertex in neighbours question in " << path << endl;
+                    delete level;
+                    return nullptr;
+                }
+                int setCount = 0;
+                int* rawSet = reader.readIntArray("expectedSet", objBegin, objEnd, setCount);
+                if (setCount < 0)
+                {
+                    cout << "LevelManager error: malformed expectedSet in " << path << endl;
+                    delete level;
+                    return nullptr;
+                }
+                q.setExpectedSet(rawSet, setCount);
+                delete[] rawSet;
+                rawSet = nullptr;
+            }
+            else if (qTypeStr == "matrix")
+            {
+                q.type = Q_MATRIX;
+                if (!reader.readInt("row", objBegin, objEnd, q.row) ||
+                    !reader.readInt("col", objBegin, objEnd, q.col) ||
+                    !reader.readInt("expectedNumber", objBegin, objEnd, q.expectedNumber))
+                {
+                    cout << "LevelManager error: malformed matrix question in " << path << endl;
+                    delete level;
+                    return nullptr;
+                }
+            }
+            else if (qTypeStr == "choice")
+            {
+                q.type = Q_CHOICE;
+                int optCount = 0;
+                string* rawOpts = reader.readStringArray("options", objBegin, objEnd, optCount);
+                if (optCount <= 0 || rawOpts == nullptr)
+                {
+                    delete[] rawOpts;
+                    cout << "LevelManager error: malformed choice options in " << path << endl;
+                    delete level;
+                    return nullptr;
+                }
+                if (!reader.readInt("expectedOption", objBegin, objEnd, q.expectedOption))
+                {
+                    delete[] rawOpts;
+                    cout << "LevelManager error: missing expectedOption in " << path << endl;
+                    delete level;
+                    return nullptr;
+                }
+                q.setOptions(rawOpts, optCount);
+                delete[] rawOpts;
+                rawOpts = nullptr;
+            }
+            else
+            {
+                cout << "LevelManager error: unknown question type '" << qTypeStr << "' in " << path << endl;
+                delete level;
+                return nullptr;
+            }
+
+            level->setQuestion(qIndex, q);
+            qIndex++;
+        }
+
+        if (qIndex != qCount)
+        {
+            cout << "LevelManager error: question count mismatch in " << path << endl;
             delete level;
             return nullptr;
         }
-
-        Question q;
-        q.text = qText;
-
-        if (qTypeStr == "degree")
-        {
-            q.type = Q_DEGREE;
-            if (!reader.readInt("vertex", objBegin, objEnd, q.vertexA) ||
-                !reader.readInt("expectedNumber", objBegin, objEnd, q.expectedNumber))
-            {
-                cout << "LevelManager error: malformed degree question in " << path << endl;
-                delete level;
-                return nullptr;
-            }
-        }
-        else if (qTypeStr == "neighbours")
-        {
-            q.type = Q_NEIGHBOURS;
-            if (!reader.readInt("vertex", objBegin, objEnd, q.vertexA))
-            {
-                cout << "LevelManager error: missing vertex in neighbours question in " << path << endl;
-                delete level;
-                return nullptr;
-            }
-            int setCount = 0;
-            int* rawSet = reader.readIntArray("expectedSet", objBegin, objEnd, setCount);
-            if (setCount < 0)
-            {
-                cout << "LevelManager error: malformed expectedSet in " << path << endl;
-                delete level;
-                return nullptr;
-            }
-            q.setExpectedSet(rawSet, setCount);
-            delete[] rawSet;
-            rawSet = nullptr;
-        }
-        else if (qTypeStr == "matrix")
-        {
-            q.type = Q_MATRIX;
-            if (!reader.readInt("row", objBegin, objEnd, q.row) ||
-                !reader.readInt("col", objBegin, objEnd, q.col) ||
-                !reader.readInt("expectedNumber", objBegin, objEnd, q.expectedNumber))
-            {
-                cout << "LevelManager error: malformed matrix question in " << path << endl;
-                delete level;
-                return nullptr;
-            }
-        }
-        else if (qTypeStr == "choice")
-        {
-            q.type = Q_CHOICE;
-            int optCount = 0;
-            string* rawOpts = reader.readStringArray("options", objBegin, objEnd, optCount);
-            if (optCount <= 0 || rawOpts == nullptr)
-            {
-                delete[] rawOpts;
-                cout << "LevelManager error: malformed choice options in " << path << endl;
-                delete level;
-                return nullptr;
-            }
-            if (!reader.readInt("expectedOption", objBegin, objEnd, q.expectedOption))
-            {
-                delete[] rawOpts;
-                cout << "LevelManager error: missing expectedOption in " << path << endl;
-                delete level;
-                return nullptr;
-            }
-            q.setOptions(rawOpts, optCount);
-            delete[] rawOpts;
-            rawOpts = nullptr;
-        }
-        else
-        {
-            cout << "LevelManager error: unknown question type '" << qTypeStr << "' in " << path << endl;
-            delete level;
-            return nullptr;
-        }
-
-        level->setQuestion(qIndex, q);
-        qIndex++;
     }
-
-    if (qIndex != qCount)
+    else
     {
-        cout << "LevelManager error: question count mismatch in " << path << endl;
-        delete level;
-        return nullptr;
+        level->setLevelKind(LEVEL_TRAVERSAL);
+
+        int startV = 0;
+        bool hasCyc = false;
+        if (!reader.readInt("startVertex", 0, fullEnd, startV) ||
+            !reader.readBool("expectedHasCycle", 0, fullEnd, hasCyc))
+        {
+            cout << "LevelManager error: missing traversal metadata in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        if (!graph->hasVertex(startV))
+        {
+            cout << "LevelManager error: startVertex out of range in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        level->setStartVertex(startV);
+
+        int bfsOrderCount = -1;
+        int* bfsOrder = reader.readIntArray("expectedBfsOrder", 0, fullEnd, bfsOrderCount);
+        int bfsParentCount = -1;
+        int* bfsParent = reader.readIntArray("expectedBfsParent", 0, fullEnd, bfsParentCount);
+        int dfsOrderCount = -1;
+        int* dfsOrder = reader.readIntArray("expectedDfsOrder", 0, fullEnd, dfsOrderCount);
+        int dfsParentCount = -1;
+        int* dfsParent = reader.readIntArray("expectedDfsParent", 0, fullEnd, dfsParentCount);
+        int compIdCount = -1;
+        int* compId = reader.readIntArray("expectedComponentId", 0, fullEnd, compIdCount);
+        int cycEdgesCount = -1;
+        int* cycEdges = reader.readIntArray("expectedCycleEdges", 0, fullEnd, cycEdgesCount);
+
+        if (bfsOrderCount < 0 || bfsParentCount < 0 ||
+            dfsOrderCount < 0 || dfsParentCount < 0 ||
+            compIdCount < 0 || cycEdgesCount < 0)
+        {
+            delete[] bfsOrder;
+            delete[] bfsParent;
+            delete[] dfsOrder;
+            delete[] dfsParent;
+            delete[] compId;
+            delete[] cycEdges;
+            cout << "LevelManager error: missing or malformed traversal expected arrays in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+
+        level->setExpectedBfs(bfsOrder, bfsOrderCount, bfsParent, bfsParentCount);
+        level->setExpectedDfs(dfsOrder, dfsOrderCount, dfsParent, dfsParentCount);
+        level->setExpectedComponentId(compId, compIdCount);
+        level->setExpectedCycle(hasCyc, cycEdges, cycEdgesCount);
+
+        delete[] bfsOrder;
+        delete[] bfsParent;
+        delete[] dfsOrder;
+        delete[] dfsParent;
+        delete[] compId;
+        delete[] cycEdges;
     }
 
     currentLevel = level;

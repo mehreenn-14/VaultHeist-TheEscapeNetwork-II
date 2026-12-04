@@ -8,7 +8,9 @@ void LevelScreen::initEmpty()
     windowW = 1280.0f;
     windowH = 720.0f;
     bgTextures = nullptr;
+    bgTextureLoaded = nullptr;
     bgTextureCount = 0;
+    currentBgIndex = 0;
     bgLoaded = false;
     controlButtons = nullptr;
     controlTexts = nullptr;
@@ -18,14 +20,29 @@ void LevelScreen::initEmpty()
     hoveredControl = -1;
     levelData = nullptr;
     logic = nullptr;
+    logic12 = nullptr;
+    currentLevelKind = LEVEL_QUIZ;
     topBarX = 0.0f;
     topBarY = 0.0f;
     topBarW = 0.0f;
     topBarH = 0.0f;
+    phaseBarX = 0.0f;
+    phaseBarY = 0.0f;
+    phaseBarW = 0.0f;
+    phaseBarH = 0.0f;
+    statePanelX = 0.0f;
+    statePanelY = 0.0f;
+    statePanelW = 0.0f;
+    statePanelH = 0.0f;
     botBarX = 0.0f;
     botBarY = 0.0f;
     botBarW = 0.0f;
     botBarH = 0.0f;
+    submitHovered12 = false;
+    yesHovered12 = false;
+    noHovered12 = false;
+    feedbackState12 = FEEDBACK_NONE;
+    feedbackMessage12 = "";
     action = LEVEL_ACTION_NONE;
     hasError = false;
     errorMessage = "";
@@ -38,7 +55,11 @@ void LevelScreen::clearDynamicMemory()
 {
     delete[] bgTextures;
     bgTextures = nullptr;
+
+    delete[] bgTextureLoaded;
+    bgTextureLoaded = nullptr;
     bgTextureCount = 0;
+    currentBgIndex = 0;
 
     delete[] controlButtons;
     controlButtons = nullptr;
@@ -59,8 +80,14 @@ void LevelScreen::allocateDynamicMemory()
 {
     clearDynamicMemory();
 
-    bgTextureCount = 1;
+    bgTextureCount = 5;
     bgTextures = new sf::Texture[bgTextureCount];
+    bgTextureLoaded = new bool[bgTextureCount];
+    for (int i = 0; i < bgTextureCount; i++)
+    {
+        bgTextureLoaded[i] = false;
+    }
+    currentBgIndex = 0;
 
     controlCount = 4;
     controlButtons = new sf::RectangleShape[controlCount];
@@ -93,14 +120,29 @@ void LevelScreen::copyFrom(const LevelScreen& other)
     resultView = other.resultView;
     levelData = other.levelData;
     logic = other.logic;
+    logic12 = other.logic12;
+    currentLevelKind = other.currentLevelKind;
     topBarX = other.topBarX;
     topBarY = other.topBarY;
     topBarW = other.topBarW;
     topBarH = other.topBarH;
+    phaseBarX = other.phaseBarX;
+    phaseBarY = other.phaseBarY;
+    phaseBarW = other.phaseBarW;
+    phaseBarH = other.phaseBarH;
+    statePanelX = other.statePanelX;
+    statePanelY = other.statePanelY;
+    statePanelW = other.statePanelW;
+    statePanelH = other.statePanelH;
     botBarX = other.botBarX;
     botBarY = other.botBarY;
     botBarW = other.botBarW;
     botBarH = other.botBarH;
+    submitHovered12 = other.submitHovered12;
+    yesHovered12 = other.yesHovered12;
+    noHovered12 = other.noHovered12;
+    feedbackState12 = other.feedbackState12;
+    feedbackMessage12 = other.feedbackMessage12;
     action = other.action;
     hasError = other.hasError;
     errorMessage = other.errorMessage;
@@ -109,11 +151,24 @@ void LevelScreen::copyFrom(const LevelScreen& other)
     bestStarsEarned = other.bestStarsEarned;
 
     allocateDynamicMemory();
-    if (bgLoaded && other.bgTextures != nullptr && bgTextures != nullptr)
+    currentBgIndex = other.currentBgIndex;
+    if (other.bgTextures != nullptr && other.bgTextureLoaded != nullptr &&
+        bgTextures != nullptr && bgTextureLoaded != nullptr)
     {
-        bgTextures[0] = other.bgTextures[0];
-        bgSprite.setTexture(bgTextures[0]);
-        fitBackground();
+        int limit = (other.bgTextureCount < bgTextureCount) ? other.bgTextureCount : bgTextureCount;
+        for (int i = 0; i < limit; i++)
+        {
+            bgTextureLoaded[i] = other.bgTextureLoaded[i];
+            if (bgTextureLoaded[i])
+            {
+                bgTextures[i] = other.bgTextures[i];
+            }
+        }
+        if (bgLoaded && currentBgIndex >= 0 && currentBgIndex < bgTextureCount && bgTextureLoaded[currentBgIndex])
+        {
+            bgSprite.setTexture(bgTextures[currentBgIndex], true);
+            fitBackground();
+        }
     }
     graphRenderer.setFont(&font);
     repViewer.setFont(&font);
@@ -145,14 +200,97 @@ void LevelScreen::centerText(sf::Text& text, float x, float y) const
     text.setPosition(x, y);
 }
 
+void LevelScreen::drawWrappedText(sf::RenderWindow& window, string text, float x, float y, float maxW, unsigned int charSize, sf::Color color, float& outBottomY) const
+{
+    float lineStep = (float)charSize * 1.24f;
+    float curY = y;
+    string currentLine = "";
+    string word = "";
+    int len = (int)text.length();
+
+    for (int i = 0; i <= len; i++)
+    {
+        char ch = (i < len) ? text[i] : ' ';
+        if (ch == ' ')
+        {
+            string testLine = (currentLine == "") ? word : (currentLine + " " + word);
+            sf::Text probe;
+            probe.setFont(font);
+            probe.setString(testLine);
+            probe.setCharacterSize(charSize);
+            probe.setLetterSpacing(1.0f);
+
+            if (probe.getLocalBounds().width > maxW && currentLine != "")
+            {
+                sf::Text drawLine;
+                drawLine.setFont(font);
+                drawLine.setString(currentLine);
+                drawLine.setCharacterSize(charSize);
+                drawLine.setLetterSpacing(1.0f);
+                drawLine.setFillColor(color);
+                drawLine.setPosition(x, curY);
+                window.draw(drawLine);
+
+                curY += lineStep;
+                currentLine = word;
+            }
+            else
+            {
+                currentLine = testLine;
+            }
+            word = "";
+        }
+        else
+        {
+            word += ch;
+        }
+    }
+
+    if (currentLine != "")
+    {
+        sf::Text drawLine;
+        drawLine.setFont(font);
+        drawLine.setString(currentLine);
+        drawLine.setCharacterSize(charSize);
+        drawLine.setLetterSpacing(1.0f);
+        drawLine.setFillColor(color);
+        drawLine.setPosition(x, curY);
+        window.draw(drawLine);
+        curY += lineStep;
+    }
+
+    outBottomY = curY;
+}
+
+void LevelScreen::selectBackgroundForAct(int act)
+{
+    int idx = act - 1;
+    if (idx < 0 || idx >= bgTextureCount)
+    {
+        idx = 0;
+    }
+
+    if (bgTextures != nullptr && bgTextureLoaded != nullptr && bgTextureLoaded[idx])
+    {
+        currentBgIndex = idx;
+        bgSprite.setTexture(bgTextures[idx], true);
+        bgLoaded = true;
+        fitBackground();
+    }
+    else
+    {
+        bgLoaded = false;
+    }
+}
+
 // "cover" scaling matching StartupScreen and MainMenuScreen
 void LevelScreen::fitBackground()
 {
-    if (!bgLoaded || bgTextures == nullptr)
+    if (!bgLoaded || bgTextures == nullptr || currentBgIndex < 0 || currentBgIndex >= bgTextureCount)
     {
         return;
     }
-    sf::Vector2u size = bgTextures[0].getSize();
+    sf::Vector2u size = bgTextures[currentBgIndex].getSize();
     if (size.x == 0 || size.y == 0)
     {
         return;
@@ -174,27 +312,85 @@ void LevelScreen::setupLayout()
     topBarX = marginX;
     topBarY = marginY;
     topBarW = windowW - 2.0f * marginX;
-    topBarH = windowH * 0.105f;
+    topBarH = windowH * 0.100f;
 
-    botBarH = windowH * 0.088f;
+    phaseBarX = marginX;
+    phaseBarY = topBarY + topBarH + marginY * 0.55f;
+    phaseBarW = topBarW;
+    phaseBarH = windowH * 0.056f;
+
+    botBarH = windowH * 0.086f;
     botBarX = marginX;
     botBarY = windowH - marginY - botBarH;
     botBarW = windowW - 2.0f * marginX;
 
-    float midTop = topBarY + topBarH + marginY * 0.75f;
-    float midBot = botBarY - marginY * 0.75f;
+    float midTop = (currentLevelKind == LEVEL_TRAVERSAL)
+        ? (phaseBarY + phaseBarH + marginY * 0.55f)
+        : (topBarY + topBarH + marginY * 0.75f);
+    float midBot = botBarY - marginY * 0.65f;
     float midH = midBot - midTop;
 
     float leftW = (topBarW - gap) * 0.54f;
     float rightW = (topBarW - gap) - leftW;
     float rightX = marginX + leftW + gap;
 
-    float repH = (midH - marginY * 0.75f) * 0.50f;
-    float qH = (midH - marginY * 0.75f) - repH;
+    float repFraction = (currentLevelKind == LEVEL_TRAVERSAL) ? 0.53f : 0.50f;
+    float repH = (midH - marginY * 0.65f) * repFraction;
+    float qH = (midH - marginY * 0.65f) - repH;
 
     graphRenderer.setArea(marginX, midTop, leftW, midH);
     repViewer.setArea(rightX, midTop, rightW, repH);
-    questionBox.setArea(rightX, midTop + repH + marginY * 0.75f, rightW, qH);
+    questionBox.setArea(rightX, midTop + repH + marginY * 0.65f, rightW, qH);
+
+    statePanelX = rightX;
+    statePanelY = midTop + repH + marginY * 0.65f;
+    statePanelW = rightW;
+    statePanelH = qH;
+
+    // Level 1.2 SUBMIT button (bottom-right of state panel)
+    float sPad = 14.0f;
+    float subW = (statePanelW - 2.0f * sPad) * 0.34f;
+    if (subW < 110.0f) subW = 110.0f;
+    float subH = statePanelH * 0.16f;
+    if (subH < 32.0f) subH = 32.0f;
+    if (subH > 44.0f) subH = 44.0f;
+    float subX = statePanelX + statePanelW - sPad - subW;
+    float subY = statePanelY + statePanelH - sPad - subH;
+
+    submitButton12.setSize(sf::Vector2f(subW, subH));
+    submitButton12.setPosition(subX, subY);
+    submitButtonText12.setFont(font);
+    submitButtonText12.setString("SUBMIT");
+    unsigned int sbSize = (unsigned int)(subH * 0.55f);
+    if (sbSize < 15) sbSize = 15;
+    submitButtonText12.setCharacterSize(sbSize);
+    submitButtonText12.setLetterSpacing(2.5f);
+    centerText(submitButtonText12, subX + subW / 2.0f, subY + subH / 2.0f);
+
+    // Level 1.2 YES / NO buttons (for CYCLE stage 0)
+    float ynGap = 14.0f;
+    float ynW = (statePanelW - 2.0f * sPad - ynGap) * 0.5f;
+    float ynH = statePanelH * 0.19f;
+    if (ynH < 36.0f) ynH = 36.0f;
+    if (ynH > 48.0f) ynH = 48.0f;
+    float ynY = statePanelY + statePanelH * 0.44f;
+
+    yesButton12.setSize(sf::Vector2f(ynW, ynH));
+    yesButton12.setPosition(statePanelX + sPad, ynY);
+    yesButtonText12.setFont(font);
+    yesButtonText12.setString("YES  (CYCLE EXISTS)");
+    yesButtonText12.setCharacterSize(sbSize);
+    yesButtonText12.setLetterSpacing(2.0f);
+    centerText(yesButtonText12, statePanelX + sPad + ynW / 2.0f, ynY + ynH / 2.0f);
+
+    noButton12.setSize(sf::Vector2f(ynW, ynH));
+    noButton12.setPosition(statePanelX + sPad + ynW + ynGap, ynY);
+    noButtonText12.setFont(font);
+    noButtonText12.setString("NO  (NO CYCLE)");
+    noButtonText12.setCharacterSize(sbSize);
+    noButtonText12.setLetterSpacing(2.0f);
+    centerText(noButtonText12, statePanelX + sPad + ynW + ynGap + ynW / 2.0f, ynY + ynH / 2.0f);
+
     resultView.setWindowSize(windowW, windowH);
 
     // Layout bottom-right control buttons: RUN (N/A), STEP (N/A), RESTART, BACK
@@ -236,18 +432,24 @@ bool LevelScreen::load()
         return false;
     }
 
-    if (bgTextures != nullptr && bgTextures[0].loadFromFile("assets/backgrounds/level_bg_act1.png"))
+    if (bgTextures != nullptr && bgTextureLoaded != nullptr)
     {
-        bgTextures[0].setSmooth(true);
-        bgSprite.setTexture(bgTextures[0]);
-        bgLoaded = true;
-        fitBackground();
+        for (int i = 0; i < bgTextureCount; i++)
+        {
+            string bgPath = "assets/backgrounds/level_bg_act" + to_string(i + 1) + ".png";
+            if (bgTextures[i].loadFromFile(bgPath))
+            {
+                bgTextures[i].setSmooth(true);
+                bgTextureLoaded[i] = true;
+            }
+            else
+            {
+                cout << "LevelScreen warning: could not load " << bgPath << endl;
+                bgTextureLoaded[i] = false;
+            }
+        }
     }
-    else
-    {
-        cout << "LevelScreen warning: could not load assets/backgrounds/level_bg_act1.png" << endl;
-        bgLoaded = false;
-    }
+    selectBackgroundForAct(1);
 
     graphRenderer.setFont(&font);
     repViewer.setFont(&font);
@@ -259,8 +461,16 @@ bool LevelScreen::load()
 
 void LevelScreen::startLevel(LevelData* newData, Level1_1* newLogic)
 {
+    if (levelData != newData)
+    {
+        completedThisSession = false;
+        bestStarsEarned = 0;
+    }
+
     levelData = newData;
     logic = newLogic;
+    logic12 = nullptr;
+    currentLevelKind = LEVEL_QUIZ;
     hasError = false;
     errorMessage = "";
     action = LEVEL_ACTION_NONE;
@@ -273,11 +483,25 @@ void LevelScreen::startLevel(LevelData* newData, Level1_1* newLogic)
         return;
     }
 
+    selectBackgroundForAct(levelData->getAct());
+
+    // Level 1.1 has no algorithm to execute, so RUN and STEP are disabled
+    if (controlLabels != nullptr && controlEnabled != nullptr)
+    {
+        controlLabels[CTRL_RUN] = "RUN (N/A)";
+        controlLabels[CTRL_STEP] = "STEP (N/A)";
+        controlEnabled[CTRL_RUN] = false;
+        controlEnabled[CTRL_STEP] = false;
+    }
+    setupLayout();
+
     logic->setLevelData(levelData);
     logic->start();
 
     graphRenderer.setGraph(levelData->getGraph());
+    graphRenderer.setShowWeights(levelData->getShowWeights());
     repViewer.setGraph(levelData->getGraph());
+    repViewer.setListOnlyMode(false);
     repViewer.setActiveTab(TAB_LIST);
 
     if (logic->getQuestionCount() > 0)
@@ -289,6 +513,77 @@ void LevelScreen::startLevel(LevelData* newData, Level1_1* newLogic)
     syncVisuals();
 }
 
+void LevelScreen::startLevel(LevelData* newData, Level1_2* newLogic)
+{
+    if (levelData != newData)
+    {
+        completedThisSession = false;
+        bestStarsEarned = 0;
+    }
+
+    levelData = newData;
+    logic = nullptr;
+    logic12 = newLogic;
+    currentLevelKind = LEVEL_TRAVERSAL;
+    hasError = false;
+    errorMessage = "";
+    action = LEVEL_ACTION_NONE;
+    resultPopulated = false;
+    hoveredControl = -1;
+
+    if (levelData == nullptr || logic12 == nullptr || levelData->getGraph() == nullptr)
+    {
+        showError("Level data could not be loaded.");
+        return;
+    }
+
+    selectBackgroundForAct(levelData->getAct());
+
+    feedbackState12 = FEEDBACK_NONE;
+    feedbackMessage12 = "";
+    submitHovered12 = false;
+    yesHovered12 = false;
+    noHovered12 = false;
+
+    logic12->setLevelData(levelData);
+    logic12->start();
+
+    graphRenderer.setGraph(levelData->getGraph());
+    graphRenderer.setShowWeights(levelData->getShowWeights());
+    repViewer.setGraph(levelData->getGraph());
+    repViewer.setListOnlyMode(true);
+    repViewer.setActiveTab(TAB_LIST);
+
+    setupLayout();
+    updateControlButtons12();
+    syncVisuals();
+}
+
+void LevelScreen::updateControlButtons12()
+{
+    if (logic12 == nullptr || controlLabels == nullptr || controlEnabled == nullptr ||
+        controlButtons == nullptr || controlTexts == nullptr)
+    {
+        return;
+    }
+
+    int ph = logic12->getPhase();
+    bool allowAlgoControls = (ph == PHASE_BFS || ph == PHASE_DFS) && (logic12->getStatus() == STATUS_PLAYING);
+
+    controlLabels[CTRL_RUN] = allowAlgoControls ? "RUN" : "RUN (N/A)";
+    controlLabels[CTRL_STEP] = allowAlgoControls ? "STEP" : "STEP (N/A)";
+    controlEnabled[CTRL_RUN] = allowAlgoControls;
+    controlEnabled[CTRL_STEP] = allowAlgoControls;
+
+    for (int i = 0; i < 2; i++)
+    {
+        controlTexts[i].setString(controlLabels[i]);
+        sf::Vector2f pos = controlButtons[i].getPosition();
+        sf::Vector2f sz = controlButtons[i].getSize();
+        centerText(controlTexts[i], pos.x + sz.x / 2.0f, pos.y + sz.y / 2.0f);
+    }
+}
+
 void LevelScreen::showError(string newErrorMessage)
 {
     hasError = true;
@@ -296,17 +591,26 @@ void LevelScreen::showError(string newErrorMessage)
     action = LEVEL_ACTION_NONE;
     levelData = nullptr;
     logic = nullptr;
+    logic12 = nullptr;
+    completedThisSession = false;
+    bestStarsEarned = 0;
 }
 
 void LevelScreen::syncVisuals()
 {
+    if (currentLevelKind == LEVEL_TRAVERSAL)
+    {
+        syncVisuals12();
+        return;
+    }
+
     if (levelData == nullptr || logic == nullptr || levelData->getGraph() == nullptr)
     {
         return;
     }
 
-    Graph* graph = levelData->getGraph();
     graphRenderer.clearStates();
+    graphRenderer.clearEdgeStates();
 
     if (logic->getStatus() != STATUS_PLAYING || logic->getQuestionCount() <= 0)
     {
@@ -390,6 +694,127 @@ void LevelScreen::syncVisuals()
     }
 }
 
+void LevelScreen::syncVisuals12()
+{
+    if (levelData == nullptr || logic12 == nullptr || levelData->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    Graph* graph = levelData->getGraph();
+    int V = graph->getVertexCount();
+    graphRenderer.clearStates();
+    graphRenderer.clearEdgeStates();
+
+    int ph = logic12->getPhase();
+    int hovered = graphRenderer.getHoveredVertex();
+
+    if (ph == PHASE_BFS)
+    {
+        for (int v = 0; v < V; v++)
+        {
+            if (logic12->isVisited(v))
+            {
+                graphRenderer.setVertexState(v, VSTATE_PROCESSED, "V");
+            }
+        }
+        int qCount = logic12->getQueueCount();
+        for (int i = 0; i < qCount; i++)
+        {
+            int qv = logic12->getQueueItem(i);
+            graphRenderer.setVertexState(qv, VSTATE_CANDIDATE, "Q");
+        }
+        int cur = logic12->getCurrentVertex();
+        if (cur >= 0)
+        {
+            graphRenderer.setVertexState(cur, VSTATE_CURRENT, "CUR");
+        }
+        int wrongV = logic12->getLastWrongVertex();
+        if (wrongV >= 0)
+        {
+            graphRenderer.setVertexState(wrongV, VSTATE_WRONG, "X");
+        }
+        graphRenderer.setFocusVertices(cur, -1);
+        repViewer.setHighlight(cur, -1, -1);
+    }
+    else if (ph == PHASE_DFS)
+    {
+        for (int v = 0; v < V; v++)
+        {
+            if (logic12->isVisited(v))
+            {
+                graphRenderer.setVertexState(v, VSTATE_PROCESSED, "V");
+            }
+        }
+        int sCount = logic12->getStackCount();
+        for (int i = 0; i < sCount; i++)
+        {
+            int sv = logic12->getStackItem(i);
+            graphRenderer.setVertexState(sv, VSTATE_CANDIDATE, "S");
+        }
+        int cur = logic12->getCurrentVertex();
+        if (cur >= 0)
+        {
+            graphRenderer.setVertexState(cur, VSTATE_CURRENT, "CUR");
+        }
+        int wrongV = logic12->getLastWrongVertex();
+        if (wrongV >= 0)
+        {
+            graphRenderer.setVertexState(wrongV, VSTATE_WRONG, "X");
+        }
+        graphRenderer.setFocusVertices(cur, -1);
+        repViewer.setHighlight(cur, -1, -1);
+    }
+    else if (ph == PHASE_COMPONENTS)
+    {
+        for (int v = 0; v < V; v++)
+        {
+            char letter = logic12->getVertexFoundLetter(v);
+            if (letter != '\0')
+            {
+                string badgeStr = "";
+                badgeStr += letter;
+                graphRenderer.setVertexState(v, VSTATE_CORRECT, badgeStr);
+            }
+            else if (logic12->isVertexSelected(v))
+            {
+                graphRenderer.setVertexState(v, VSTATE_CANDIDATE, "SEL");
+            }
+        }
+        graphRenderer.setFocusVertices(-1, -1);
+        repViewer.setHighlight(hovered, -1, -1);
+    }
+    else if (ph == PHASE_CYCLE)
+    {
+        for (int v = 0; v < V; v++)
+        {
+            char letter = logic12->getVertexFoundLetter(v);
+            if (letter != '\0')
+            {
+                string badgeStr = "";
+                badgeStr += letter;
+                graphRenderer.setVertexState(v, VSTATE_PROCESSED, badgeStr);
+            }
+        }
+
+        int wrongE = logic12->getLastWrongEdge();
+        if (wrongE >= 0)
+        {
+            graphRenderer.setEdgeState(wrongE, ESTATE_REJECTED, "X");
+        }
+        int accE = logic12->getAcceptedCycleEdge();
+        if (accE >= 0)
+        {
+            graphRenderer.setEdgeState(accE, ESTATE_ACCEPTED, "OK");
+        }
+
+        graphRenderer.setFocusVertices(-1, -1);
+        repViewer.setHighlight(hovered, -1, -1);
+    }
+
+    updateControlButtons12();
+}
+
 void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& window)
 {
     if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape)
@@ -412,6 +837,246 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
             if (controlButtons[CTRL_BACK].getGlobalBounds().contains(mouse))
             {
                 action = LEVEL_ACTION_BACK;
+            }
+        }
+        return;
+    }
+
+    if (currentLevelKind == LEVEL_TRAVERSAL)
+    {
+        if (logic12 == nullptr || levelData == nullptr)
+        {
+            return;
+        }
+
+        // If level finished (won or lost), route events to ResultView
+        if (logic12->getStatus() != STATUS_PLAYING)
+        {
+            int resAction = resultView.handleEvent(event, window);
+            if (resAction == RESULT_RETRY)
+            {
+                startLevel(levelData, logic12);
+            }
+            else if (resAction == RESULT_BACK)
+            {
+                action = LEVEL_ACTION_BACK;
+            }
+            return;
+        }
+
+        int ph = logic12->getPhase();
+
+        if (event.type == sf::Event::MouseMoved)
+        {
+            sf::Vector2f mouse = window.mapPixelToCoords(sf::Vector2i(event.mouseMove.x, event.mouseMove.y));
+
+            submitHovered12 = (ph == PHASE_COMPONENTS) && submitButton12.getGlobalBounds().contains(mouse);
+            yesHovered12 = (ph == PHASE_CYCLE && logic12->getCycleStage() == 0) && yesButton12.getGlobalBounds().contains(mouse);
+            noHovered12 = (ph == PHASE_CYCLE && logic12->getCycleStage() == 0) && noButton12.getGlobalBounds().contains(mouse);
+
+            hoveredControl = -1;
+            if (controlButtons != nullptr)
+            {
+                for (int i = 0; i < controlCount; i++)
+                {
+                    if (controlEnabled[i] && controlButtons[i].getGlobalBounds().contains(mouse))
+                    {
+                        hoveredControl = i;
+                        break;
+                    }
+                }
+            }
+
+            if (ph == PHASE_CYCLE && logic12->getCycleStage() == 1)
+            {
+                graphRenderer.setHoveredVertex(-1);
+                int hitE = graphRenderer.hitTestEdge(mouse);
+                if (hitE != graphRenderer.getHoveredEdge())
+                {
+                    graphRenderer.setHoveredEdge(hitE);
+                }
+            }
+            else
+            {
+                graphRenderer.setHoveredEdge(-1);
+                int hitV = graphRenderer.hitTest(mouse);
+                if (hitV != graphRenderer.getHoveredVertex())
+                {
+                    graphRenderer.setHoveredVertex(hitV);
+                    syncVisuals12();
+                }
+            }
+        }
+        else if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left)
+        {
+            sf::Vector2f mouse = window.mapPixelToCoords(sf::Vector2i(event.mouseButton.x, event.mouseButton.y));
+
+            // Bottom control buttons: RUN, STEP, RESTART, BACK
+            if (controlButtons != nullptr)
+            {
+                for (int i = 0; i < controlCount; i++)
+                {
+                    if (controlEnabled[i] && controlButtons[i].getGlobalBounds().contains(mouse))
+                    {
+                        if (i == CTRL_RUN)
+                        {
+                            logic12->run();
+                            feedbackState12 = FEEDBACK_NONE;
+                            feedbackMessage12 = "";
+                            syncVisuals12();
+                        }
+                        else if (i == CTRL_STEP)
+                        {
+                            logic12->step();
+                            feedbackState12 = FEEDBACK_NONE;
+                            feedbackMessage12 = "";
+                            syncVisuals12();
+                        }
+                        else if (i == CTRL_RESTART)
+                        {
+                            startLevel(levelData, logic12);
+                        }
+                        else if (i == CTRL_BACK)
+                        {
+                            action = LEVEL_ACTION_BACK;
+                        }
+                        return;
+                    }
+                }
+            }
+
+            // Phase-specific state panel buttons
+            if (ph == PHASE_COMPONENTS && submitButton12.getGlobalBounds().contains(mouse))
+            {
+                if (logic12->getSelectionCount() > 0)
+                {
+                    int prevPhase = logic12->getPhase();
+                    int res = logic12->submitComponent();
+                    if (res == ANSWER_CORRECT)
+                    {
+                        feedbackState12 = FEEDBACK_CORRECT;
+                        if (logic12->getPhase() != prevPhase)
+                        {
+                            feedbackMessage12 = "OK - All groups found! Now check for a cycle.";
+                        }
+                        else
+                        {
+                            feedbackMessage12 = "OK - Connected group confirmed!";
+                        }
+                    }
+                    else
+                    {
+                        feedbackState12 = FEEDBACK_WRONG;
+                        feedbackMessage12 = "X - Not a complete connected group. Try again. (+1 heat)";
+                    }
+                    syncVisuals12();
+                }
+                return;
+            }
+
+            if (ph == PHASE_CYCLE && logic12->getCycleStage() == 0)
+            {
+                if (yesButton12.getGlobalBounds().contains(mouse))
+                {
+                    int res = logic12->answerCycleQuestion(true);
+                    if (res == ANSWER_CORRECT)
+                    {
+                        feedbackState12 = FEEDBACK_CORRECT;
+                        feedbackMessage12 = "OK - Yes, a cycle exists! Click one street on a cycle.";
+                    }
+                    else
+                    {
+                        feedbackState12 = FEEDBACK_WRONG;
+                        feedbackMessage12 = "X - Not quite. Try again. (+1 heat)";
+                    }
+                    syncVisuals12();
+                    return;
+                }
+                if (noButton12.getGlobalBounds().contains(mouse))
+                {
+                    int res = logic12->answerCycleQuestion(false);
+                    if (res == ANSWER_CORRECT)
+                    {
+                        feedbackState12 = FEEDBACK_CORRECT;
+                        feedbackMessage12 = "OK - Correct! There is no cycle.";
+                    }
+                    else
+                    {
+                        feedbackState12 = FEEDBACK_WRONG;
+                        feedbackMessage12 = "X - Not quite. Try again. (+1 heat)";
+                    }
+                    syncVisuals12();
+                    return;
+                }
+            }
+
+            // Graph canvas clicks
+            if (ph == PHASE_CYCLE && logic12->getCycleStage() == 1)
+            {
+                int hitE = graphRenderer.hitTestEdge(mouse);
+                if (hitE >= 0)
+                {
+                    int res = logic12->pickEdge(hitE);
+                    if (res == ANSWER_CORRECT)
+                    {
+                        feedbackState12 = FEEDBACK_CORRECT;
+                        feedbackMessage12 = "OK - That street is part of a cycle!";
+                    }
+                    else
+                    {
+                        feedbackState12 = FEEDBACK_WRONG;
+                        feedbackMessage12 = "X - That street is not on a cycle. Try again. (+1 heat)";
+                    }
+                    syncVisuals12();
+                    return;
+                }
+            }
+            else if (ph == PHASE_BFS || ph == PHASE_DFS || ph == PHASE_COMPONENTS)
+            {
+                int hitV = graphRenderer.hitTest(mouse);
+                if (hitV >= 0)
+                {
+                    int prevPhase = logic12->getPhase();
+                    int res = logic12->pickVertex(hitV);
+                    if (prevPhase == PHASE_BFS || prevPhase == PHASE_DFS)
+                    {
+                        if (res == ANSWER_CORRECT)
+                        {
+                            if (logic12->getPhase() != prevPhase)
+                            {
+                                feedbackState12 = FEEDBACK_CORRECT;
+                                if (prevPhase == PHASE_BFS)
+                                {
+                                    feedbackMessage12 = "OK - BFS finished! Starting DFS from the start district.";
+                                }
+                                else
+                                {
+                                    feedbackMessage12 = "OK - DFS finished! Select each connected group.";
+                                }
+                            }
+                            else
+                            {
+                                feedbackState12 = FEEDBACK_NONE;
+                                feedbackMessage12 = "";
+                            }
+                        }
+                        else
+                        {
+                            feedbackState12 = FEEDBACK_WRONG;
+                            feedbackMessage12 = "X - Not that one. Try again. (+1 heat)";
+                        }
+                    }
+                    else if (prevPhase == PHASE_COMPONENTS)
+                    {
+                        if (feedbackState12 == FEEDBACK_WRONG)
+                        {
+                            feedbackState12 = FEEDBACK_NONE;
+                            feedbackMessage12 = "";
+                        }
+                    }
+                    syncVisuals12();
+                    return;
+                }
             }
         }
         return;
@@ -520,7 +1185,35 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
 
 void LevelScreen::update()
 {
-    if (hasError || logic == nullptr)
+    if (hasError)
+    {
+        return;
+    }
+
+    if (currentLevelKind == LEVEL_TRAVERSAL)
+    {
+        if (logic12 == nullptr)
+        {
+            return;
+        }
+        if (logic12->getStatus() != STATUS_PLAYING && !resultPopulated)
+        {
+            resultView.populate(logic12);
+            resultPopulated = true;
+            if (logic12->getStatus() == STATUS_WON)
+            {
+                completedThisSession = true;
+                int earned = logic12->getStars();
+                if (earned > bestStarsEarned)
+                {
+                    bestStarsEarned = earned;
+                }
+            }
+        }
+        return;
+    }
+
+    if (logic == nullptr)
     {
         return;
     }
@@ -545,7 +1238,7 @@ void LevelScreen::drawTopBar(sf::RenderWindow& window) const
 {
     sf::RectangleShape bar(sf::Vector2f(topBarW, topBarH));
     bar.setPosition(topBarX, topBarY);
-    bar.setFillColor(sf::Color(10, 5, 7, 228));
+    bar.setFillColor(sf::Color(10, 5, 7, 145));
     bar.setOutlineThickness(1.8f);
     bar.setOutlineColor(sf::Color(226, 30, 24, 195));
     window.draw(bar);
@@ -584,7 +1277,7 @@ void LevelScreen::drawTopBar(sf::RenderWindow& window) const
     obj.setPosition(topBarX + 20.0f, topBarY + topBarH * 0.56f);
     window.draw(obj);
 
-    if (logic != nullptr && logic->getQuestionCount() > 0)
+    if (currentLevelKind == LEVEL_QUIZ && logic != nullptr && logic->getQuestionCount() > 0)
     {
         int solvedCount = 0;
         for (int i = 0; i < logic->getQuestionCount(); i++)
@@ -605,20 +1298,477 @@ void LevelScreen::drawTopBar(sf::RenderWindow& window) const
         prog.setPosition(topBarX + topBarW - 20.0f, topBarY + topBarH / 2.0f);
         window.draw(prog);
     }
+    else if (currentLevelKind == LEVEL_TRAVERSAL && logic12 != nullptr)
+    {
+        int ph = logic12->getPhase();
+        string phaseName = "BFS";
+        if (ph == PHASE_DFS) phaseName = "DFS";
+        else if (ph == PHASE_COMPONENTS) phaseName = "COMPONENTS";
+        else if (ph == PHASE_CYCLE) phaseName = "CYCLE CHECK";
+
+        sf::Text prog;
+        prog.setFont(font);
+        prog.setString("PHASE " + to_string(ph + 1) + " OF 4: " + phaseName);
+        prog.setCharacterSize(oSize + 2);
+        prog.setLetterSpacing(2.5f);
+        prog.setFillColor(sf::Color(250, 208, 72));
+        sf::FloatRect pb = prog.getLocalBounds();
+        prog.setOrigin(pb.left + pb.width, pb.top + pb.height / 2.0f);
+        prog.setPosition(topBarX + topBarW - 20.0f, topBarY + topBarH / 2.0f);
+        window.draw(prog);
+    }
+}
+
+void LevelScreen::drawPhaseBanner12(sf::RenderWindow& window) const
+{
+    if (logic12 == nullptr || levelData == nullptr || levelData->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    sf::RectangleShape bar(sf::Vector2f(phaseBarW, phaseBarH));
+    bar.setPosition(phaseBarX, phaseBarY);
+    bar.setFillColor(sf::Color(10, 5, 7, 145));
+    bar.setOutlineThickness(1.6f);
+    bar.setOutlineColor(sf::Color(226, 30, 24, 195));
+    window.draw(bar);
+
+    Graph* graph = levelData->getGraph();
+    string startName = graph->getVertex(logic12->getStartVertex()).label;
+    int ph = logic12->getPhase();
+
+    string phaseTag = "";
+    string instruction = "";
+    if (ph == PHASE_BFS)
+    {
+        phaseTag = "PHASE 1 OF 4: BFS  |  ";
+        instruction = "BFS from " + startName + ". Click the next district that BFS discovers (nearest first, in the order shown in the list).";
+    }
+    else if (ph == PHASE_DFS)
+    {
+        phaseTag = "PHASE 2 OF 4: DFS  |  ";
+        instruction = "DFS from " + startName + ". Click the next district DFS visits (go as deep as possible, then backtrack).";
+    }
+    else if (ph == PHASE_COMPONENTS)
+    {
+        phaseTag = "PHASE 3 OF 4: CONNECTED COMPONENTS  |  ";
+        instruction = "Select every district of one connected group, then press SUBMIT. Repeat until all groups are found.";
+    }
+    else
+    {
+        phaseTag = "PHASE 4 OF 4: CYCLE CHECK  |  ";
+        if (logic12->getCycleStage() == 0)
+        {
+            instruction = "Is there a cycle? Answer YES or NO. Then click one street that is part of a cycle.";
+        }
+        else
+        {
+            instruction = "Click one street (edge) on the map that is part of a cycle.";
+        }
+    }
+
+    sf::Text txt;
+    txt.setFont(font);
+    txt.setString(phaseTag + instruction);
+    unsigned int pSize = (unsigned int)(phaseBarH * 0.48f);
+    if (pSize < 14) pSize = 14;
+    if (pSize > 21) pSize = 21;
+    txt.setCharacterSize(pSize);
+    txt.setLetterSpacing(1.3f);
+    txt.setFillColor(sf::Color(255, 228, 140));
+
+    sf::FloatRect tb = txt.getLocalBounds();
+    float maxW = phaseBarW - 28.0f;
+    if (tb.width > maxW && tb.width > 1.0f)
+    {
+        unsigned int shrunk = (unsigned int)((float)pSize * (maxW / tb.width));
+        if (shrunk < 11) shrunk = 11;
+        txt.setCharacterSize(shrunk);
+        tb = txt.getLocalBounds();
+    }
+    txt.setOrigin(tb.left, tb.top + tb.height / 2.0f);
+    txt.setPosition(phaseBarX + 14.0f, phaseBarY + phaseBarH / 2.0f);
+    window.draw(txt);
+}
+
+void LevelScreen::drawStatePanel12(sf::RenderWindow& window) const
+{
+    sf::RectangleShape panel(sf::Vector2f(statePanelW, statePanelH));
+    panel.setPosition(statePanelX, statePanelY);
+    panel.setFillColor(sf::Color(10, 6, 8, 148));
+    panel.setOutlineThickness(1.8f);
+    panel.setOutlineColor(sf::Color(200, 26, 24, 195));
+    window.draw(panel);
+
+    if (logic12 == nullptr || levelData == nullptr || levelData->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    Graph* graph = levelData->getGraph();
+    float pad = 14.0f;
+    float innerW = statePanelW - 2.0f * pad;
+    int ph = logic12->getPhase();
+
+    unsigned int hdrSize = (unsigned int)(statePanelH * 0.080f);
+    if (hdrSize < 15) hdrSize = 15;
+    if (hdrSize > 22) hdrSize = 22;
+
+    unsigned int bodySize = (unsigned int)(statePanelH * 0.066f);
+    if (bodySize < 13) bodySize = 13;
+    if (bodySize > 18) bodySize = 18;
+
+    if (ph == PHASE_BFS || ph == PHASE_DFS)
+    {
+        bool isBfs = (ph == PHASE_BFS);
+        sf::Text hdr;
+        hdr.setFont(font);
+        hdr.setString(isBfs ? "QUEUE (FRONT ON THE LEFT)" : "STACK (TOP ON THE RIGHT, HIGHLIGHTED)");
+        hdr.setCharacterSize(hdrSize);
+        hdr.setLetterSpacing(2.2f);
+        hdr.setFillColor(sf::Color(226, 30, 24));
+        hdr.setPosition(statePanelX + pad, statePanelY + 8.0f);
+        window.draw(hdr);
+
+        // Draw queue or stack slots as horizontal boxes
+        int itemCount = isBfs ? logic12->getQueueCount() : logic12->getStackCount();
+        float slotTop = statePanelY + 14.0f + (float)hdrSize * 1.25f;
+        float slotH = statePanelH * 0.22f;
+        if (slotH < 34.0f) slotH = 34.0f;
+        if (slotH > 48.0f) slotH = 48.0f;
+
+        if (itemCount == 0)
+        {
+            sf::Text emptyTxt;
+            emptyTxt.setFont(font);
+            emptyTxt.setString("(empty)");
+            emptyTxt.setCharacterSize(bodySize);
+            emptyTxt.setFillColor(sf::Color(180, 174, 170));
+            emptyTxt.setPosition(statePanelX + pad, slotTop + 8.0f);
+            window.draw(emptyTxt);
+        }
+        else
+        {
+            float gap = 8.0f;
+            float slotW = (innerW - gap * (float)(itemCount - 1)) / (float)itemCount;
+            if (slotW > 135.0f) slotW = 135.0f;
+
+            for (int i = 0; i < itemCount; i++)
+            {
+                int vid = isBfs ? logic12->getQueueItem(i) : logic12->getStackItem(i);
+                bool isActiveEnd = isBfs ? (i == 0) : (i == itemCount - 1);
+
+                float sx = statePanelX + pad + (float)i * (slotW + gap);
+                sf::RectangleShape box(sf::Vector2f(slotW, slotH));
+                box.setPosition(sx, slotTop);
+                if (isActiveEnd)
+                {
+                    box.setFillColor(sf::Color(175, 130, 22, 220));
+                    box.setOutlineThickness(2.2f);
+                    box.setOutlineColor(sf::Color(255, 215, 80));
+                }
+                else
+                {
+                    box.setFillColor(sf::Color(35, 95, 168, 200));
+                    box.setOutlineThickness(1.5f);
+                    box.setOutlineColor(sf::Color(120, 195, 255));
+                }
+                window.draw(box);
+
+                string tag = isActiveEnd ? (isBfs ? "FRONT: " : "TOP: ") : "";
+                string labelStr = tag + graph->getVertex(vid).label + " (" + to_string(vid) + ")";
+                sf::Text itemTxt;
+                itemTxt.setFont(font);
+                itemTxt.setString(labelStr);
+                unsigned int iSize = (unsigned int)(slotH * 0.44f);
+                if (iSize < 12) iSize = 12;
+                if (iSize > 17) iSize = 17;
+                itemTxt.setCharacterSize(iSize);
+                itemTxt.setLetterSpacing(1.0f);
+                itemTxt.setFillColor(sf::Color(250, 246, 240));
+
+                sf::FloatRect ib = itemTxt.getLocalBounds();
+                if (ib.width > slotW - 10.0f && ib.width > 1.0f)
+                {
+                    unsigned int shrunk = (unsigned int)((float)iSize * ((slotW - 10.0f) / ib.width));
+                    if (shrunk < 10) shrunk = 10;
+                    itemTxt.setCharacterSize(shrunk);
+                }
+                centerText(itemTxt, sx + slotW / 2.0f, slotTop + slotH / 2.0f);
+                window.draw(itemTxt);
+            }
+        }
+
+        // Visited order so far
+        float orderTop = slotTop + slotH + 12.0f;
+        string orderLine = "VISITED ORDER SO FAR: ";
+        int pCount = logic12->getPlayerOrderCount();
+        for (int i = 0; i < pCount; i++)
+        {
+            int vid = logic12->getPlayerOrderItem(i);
+            if (i > 0) orderLine += " -> ";
+            orderLine += graph->getVertex(vid).label + " (" + to_string(vid) + ")";
+        }
+        float orderBot = orderTop;
+        drawWrappedText(window, orderLine, statePanelX + pad, orderTop, innerW, bodySize, sf::Color(240, 234, 228), orderBot);
+
+        // Current district reminder or wrong/correct feedback strip at the bottom
+        float fbH = 38.0f;
+        float fbY = statePanelY + statePanelH - pad - fbH;
+        if (feedbackState12 != FEEDBACK_NONE && feedbackMessage12 != "")
+        {
+            sf::RectangleShape fbBox(sf::Vector2f(innerW, fbH));
+            fbBox.setPosition(statePanelX + pad, fbY);
+            if (feedbackState12 == FEEDBACK_CORRECT)
+            {
+                fbBox.setFillColor(sf::Color(20, 78, 40, 220));
+                fbBox.setOutlineThickness(1.6f);
+                fbBox.setOutlineColor(sf::Color(92, 235, 132));
+            }
+            else
+            {
+                fbBox.setFillColor(sf::Color(105, 16, 20, 220));
+                fbBox.setOutlineThickness(1.6f);
+                fbBox.setOutlineColor(sf::Color(255, 92, 92));
+            }
+            window.draw(fbBox);
+
+            float dummyY = 0.0f;
+            drawWrappedText(window, feedbackMessage12, statePanelX + pad + 10.0f, fbY + 8.0f,
+                innerW - 20.0f, bodySize, sf::Color(250, 246, 240), dummyY);
+        }
+        else
+        {
+            int curV = logic12->getCurrentVertex();
+            if (curV >= 0)
+            {
+                string tip = "CHECKING NEIGHBOURS OF: " + graph->getVertex(curV).label + " (" + to_string(curV) + ") - see highlighted row above.";
+                float dummyY = 0.0f;
+                drawWrappedText(window, tip, statePanelX + pad, fbY + 6.0f, innerW, bodySize, sf::Color(255, 222, 130), dummyY);
+            }
+        }
+    }
+    else if (ph == PHASE_COMPONENTS)
+    {
+        sf::Text hdr;
+        hdr.setFont(font);
+        hdr.setString("CONNECTED GROUPS FOUND: " + to_string(logic12->getFoundComponentCount()) +
+            " / " + to_string(logic12->getTotalComponentCount()));
+        hdr.setCharacterSize(hdrSize);
+        hdr.setLetterSpacing(2.2f);
+        hdr.setFillColor(sf::Color(226, 30, 24));
+        hdr.setPosition(statePanelX + pad, statePanelY + 8.0f);
+        window.draw(hdr);
+
+        float curY = statePanelY + 14.0f + (float)hdrSize * 1.25f;
+        int totalC = logic12->getTotalComponentCount();
+        int V = graph->getVertexCount();
+        bool anyFound = false;
+
+        for (int c = 0; c < totalC; c++)
+        {
+            if (!logic12->isComponentFound(c))
+            {
+                continue;
+            }
+            anyFound = true;
+            char letter = '\0';
+            string members = "";
+            for (int v = 0; v < V; v++)
+            {
+                if (logic12->getVertexComponentId(v) == c)
+                {
+                    if (letter == '\0') letter = logic12->getVertexFoundLetter(v);
+                    if (members != "") members += ", ";
+                    members += graph->getVertex(v).label + " (" + to_string(v) + ")";
+                }
+            }
+            string grpLine = "GROUP ";
+            grpLine += letter;
+            grpLine += ": " + members;
+            drawWrappedText(window, grpLine, statePanelX + pad, curY, innerW, bodySize, sf::Color(115, 238, 150), curY);
+        }
+
+        if (!anyFound)
+        {
+            drawWrappedText(window, "No groups confirmed yet. Click all districts of one group on the map, then press SUBMIT.",
+                statePanelX + pad, curY, innerW, bodySize, sf::Color(215, 206, 200), curY);
+        }
+
+        // Current selection box
+        string selLine = "CURRENT SELECTION: ";
+        int selC = logic12->getSelectionCount();
+        if (selC == 0)
+        {
+            selLine += "(none selected)";
+        }
+        else
+        {
+            for (int i = 0; i < selC; i++)
+            {
+                if (i > 0) selLine += ", ";
+                int vid = logic12->getSelectedVertex(i);
+                selLine += graph->getVertex(vid).label + " (" + to_string(vid) + ")";
+            }
+        }
+        float dummyY = 0.0f;
+        drawWrappedText(window, selLine, statePanelX + pad, curY + 8.0f, innerW, bodySize, sf::Color(255, 224, 120), dummyY);
+
+        // Feedback strip beside SUBMIT
+        float subLeft = submitButton12.getPosition().x;
+        float subTop = submitButton12.getPosition().y;
+        float subH = submitButton12.getSize().y;
+
+        if (feedbackState12 != FEEDBACK_NONE && feedbackMessage12 != "")
+        {
+            float fbW = subLeft - (statePanelX + pad) - 10.0f;
+            sf::RectangleShape fbBox(sf::Vector2f(fbW, subH + 8.0f));
+            fbBox.setPosition(statePanelX + pad, subTop - 4.0f);
+            if (feedbackState12 == FEEDBACK_CORRECT)
+            {
+                fbBox.setFillColor(sf::Color(20, 78, 40, 220));
+                fbBox.setOutlineThickness(1.6f);
+                fbBox.setOutlineColor(sf::Color(92, 235, 132));
+            }
+            else
+            {
+                fbBox.setFillColor(sf::Color(105, 16, 20, 220));
+                fbBox.setOutlineThickness(1.6f);
+                fbBox.setOutlineColor(sf::Color(255, 92, 92));
+            }
+            window.draw(fbBox);
+
+            unsigned int fSize = (bodySize > 2) ? (bodySize - 2) : 12;
+            drawWrappedText(window, feedbackMessage12, statePanelX + pad + 8.0f, subTop + 2.0f,
+                fbW - 16.0f, fSize, sf::Color(250, 246, 240), dummyY);
+        }
+
+        // SUBMIT button
+        sf::RectangleShape sBtn = submitButton12;
+        sf::Text sTxt = submitButtonText12;
+        bool canSubmit = (logic12->getSelectionCount() > 0);
+        if (canSubmit)
+        {
+            sBtn.setFillColor(submitHovered12 ? sf::Color(195, 18, 20, 245) : sf::Color(135, 12, 16, 235));
+            sBtn.setOutlineThickness(2.0f);
+            sBtn.setOutlineColor(submitHovered12 ? sf::Color(255, 210, 80) : sf::Color(235, 42, 34));
+            sTxt.setFillColor(sf::Color(248, 244, 238));
+        }
+        else
+        {
+            sBtn.setFillColor(sf::Color(38, 34, 36, 200));
+            sBtn.setOutlineThickness(1.2f);
+            sBtn.setOutlineColor(sf::Color(100, 96, 98, 160));
+            sTxt.setFillColor(sf::Color(135, 130, 128));
+        }
+        window.draw(sBtn);
+        window.draw(sTxt);
+    }
+    else if (ph == PHASE_CYCLE)
+    {
+        sf::Text hdr;
+        hdr.setFont(font);
+        hdr.setString("CYCLE CHECK");
+        hdr.setCharacterSize(hdrSize);
+        hdr.setLetterSpacing(2.5f);
+        hdr.setFillColor(sf::Color(226, 30, 24));
+        hdr.setPosition(statePanelX + pad, statePanelY + 8.0f);
+        window.draw(hdr);
+
+        float curY = statePanelY + 14.0f + (float)hdrSize * 1.25f;
+
+        if (logic12->getCycleStage() == 0)
+        {
+            drawWrappedText(window, "Does this graph contain a cycle (a closed loop of streets)?",
+                statePanelX + pad, curY, innerW, bodySize + 1, sf::Color(246, 240, 234), curY);
+
+            sf::RectangleShape yBtn = yesButton12;
+            sf::Text yTxt = yesButtonText12;
+            yBtn.setFillColor(yesHovered12 ? sf::Color(195, 18, 20, 245) : sf::Color(120, 12, 16, 225));
+            yBtn.setOutlineThickness(yesHovered12 ? 2.2f : 1.6f);
+            yBtn.setOutlineColor(yesHovered12 ? sf::Color(255, 210, 80) : sf::Color(226, 30, 24));
+            yTxt.setFillColor(sf::Color(250, 246, 240));
+            window.draw(yBtn);
+            window.draw(yTxt);
+
+            sf::RectangleShape nBtn = noButton12;
+            sf::Text nTxt = noButtonText12;
+            nBtn.setFillColor(noHovered12 ? sf::Color(195, 18, 20, 245) : sf::Color(120, 12, 16, 225));
+            nBtn.setOutlineThickness(noHovered12 ? 2.2f : 1.6f);
+            nBtn.setOutlineColor(noHovered12 ? sf::Color(255, 210, 80) : sf::Color(226, 30, 24));
+            nTxt.setFillColor(sf::Color(250, 246, 240));
+            window.draw(nBtn);
+            window.draw(nTxt);
+        }
+        else
+        {
+            drawWrappedText(window, "CYCLE ANSWER: YES (this network contains a cycle).",
+                statePanelX + pad, curY, innerW, bodySize, sf::Color(115, 238, 150), curY);
+
+            string chosenLine = "CHOSEN STREET: ";
+            int accE = logic12->getAcceptedCycleEdge();
+            if (accE >= 0)
+            {
+                Edge ce = graph->getEdge(accE);
+                chosenLine += graph->getVertex(ce.from).label + " (" + to_string(ce.from) + ") - " +
+                    graph->getVertex(ce.to).label + " (" + to_string(ce.to) + ")";
+            }
+            else
+            {
+                chosenLine += "(click one street on the map that lies on a closed loop)";
+            }
+            drawWrappedText(window, chosenLine, statePanelX + pad, curY + 8.0f, innerW, bodySize, sf::Color(255, 224, 120), curY);
+        }
+
+        if (feedbackState12 != FEEDBACK_NONE && feedbackMessage12 != "")
+        {
+            float fbH = 38.0f;
+            float fbY = statePanelY + statePanelH - pad - fbH;
+            sf::RectangleShape fbBox(sf::Vector2f(innerW, fbH));
+            fbBox.setPosition(statePanelX + pad, fbY);
+            if (feedbackState12 == FEEDBACK_CORRECT)
+            {
+                fbBox.setFillColor(sf::Color(20, 78, 40, 220));
+                fbBox.setOutlineThickness(1.6f);
+                fbBox.setOutlineColor(sf::Color(92, 235, 132));
+            }
+            else
+            {
+                fbBox.setFillColor(sf::Color(105, 16, 20, 220));
+                fbBox.setOutlineThickness(1.6f);
+                fbBox.setOutlineColor(sf::Color(255, 92, 92));
+            }
+            window.draw(fbBox);
+
+            float dummyY = 0.0f;
+            drawWrappedText(window, feedbackMessage12, statePanelX + pad + 10.0f, fbY + 8.0f,
+                innerW - 20.0f, bodySize, sf::Color(250, 246, 240), dummyY);
+        }
+    }
 }
 
 void LevelScreen::drawBottomBar(sf::RenderWindow& window) const
 {
     sf::RectangleShape bar(sf::Vector2f(botBarW, botBarH));
     bar.setPosition(botBarX, botBarY);
-    bar.setFillColor(sf::Color(10, 5, 7, 228));
+    bar.setFillColor(sf::Color(10, 5, 7, 145));
     bar.setOutlineThickness(1.8f);
     bar.setOutlineColor(sf::Color(200, 26, 24, 185));
     window.draw(bar);
 
     // Heat meter on the left (bar + numeric text as second cue)
-    int curHeat = (logic != nullptr) ? logic->getHeat() : 0;
-    int maxH = (logic != nullptr) ? logic->getMaxHeat() : 3;
+    int curHeat = 0;
+    int maxH = 3;
+    if (currentLevelKind == LEVEL_TRAVERSAL && logic12 != nullptr)
+    {
+        curHeat = logic12->getHeat();
+        maxH = logic12->getMaxHeat();
+    }
+    else if (logic != nullptr)
+    {
+        curHeat = logic->getHeat();
+        maxH = logic->getMaxHeat();
+    }
     if (maxH <= 0) maxH = 3;
 
     sf::Text heatLbl;
@@ -744,11 +1894,6 @@ void LevelScreen::draw(sf::RenderWindow& window) const
     if (bgLoaded)
     {
         window.draw(bgSprite);
-        // Subtle dark veil so panels and graph stay crisp
-        sf::RectangleShape veil(sf::Vector2f(windowW, windowH));
-        veil.setPosition(0.0f, 0.0f);
-        veil.setFillColor(sf::Color(4, 2, 4, 130));
-        window.draw(veil);
     }
 
     drawTopBar(window);
@@ -760,13 +1905,28 @@ void LevelScreen::draw(sf::RenderWindow& window) const
         return;
     }
 
-    graphRenderer.draw(window);
-    repViewer.draw(window);
-    questionBox.draw(window, logic);
-
-    if (logic != nullptr && logic->getStatus() != STATUS_PLAYING)
+    if (currentLevelKind == LEVEL_TRAVERSAL)
     {
-        resultView.draw(window);
+        drawPhaseBanner12(window);
+        graphRenderer.draw(window);
+        repViewer.draw(window);
+        drawStatePanel12(window);
+
+        if (logic12 != nullptr && logic12->getStatus() != STATUS_PLAYING)
+        {
+            resultView.draw(window);
+        }
+    }
+    else
+    {
+        graphRenderer.draw(window);
+        repViewer.draw(window);
+        questionBox.draw(window, logic);
+
+        if (logic != nullptr && logic->getStatus() != STATUS_PLAYING)
+        {
+            resultView.draw(window);
+        }
     }
 }
 

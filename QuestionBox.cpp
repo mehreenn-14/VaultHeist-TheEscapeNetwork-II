@@ -199,10 +199,10 @@ void QuestionBox::layoutButtons()
         return;
     }
 
-    float areaTop = panelY + panelH * 0.37f;
-    float areaBottom = actY - panelH * 0.18f;
+    float areaTop = panelY + panelH * 0.45f;
+    float areaBottom = actY - panelH * 0.16f;
     float areaH = areaBottom - areaTop;
-    if (areaH < 40.0f) areaH = 40.0f;
+    if (areaH < 36.0f) areaH = 36.0f;
 
     if (questionType == Q_DEGREE || questionType == Q_MATRIX)
     {
@@ -423,7 +423,7 @@ int QuestionBox::handleEvent(const sf::Event& event, const sf::RenderWindow& win
                 else
                 {
                     feedbackState = FEEDBACK_WRONG;
-                    feedbackMessage = "X - Incorrect answer. Heat increased! Try again.";
+                    feedbackMessage = "X - Not quite. Try again. (+1 heat)";
                     return QBOX_SUBMITTED_WRONG;
                 }
             }
@@ -437,9 +437,9 @@ void QuestionBox::draw(sf::RenderWindow& window, const Level1_1* logic) const
 {
     sf::RectangleShape panel(sf::Vector2f(panelW, panelH));
     panel.setPosition(panelX, panelY);
-    panel.setFillColor(sf::Color(10, 6, 8, 224));
+    panel.setFillColor(sf::Color(10, 6, 8, 148));
     panel.setOutlineThickness(1.8f);
-    panel.setOutlineColor(sf::Color(200, 26, 24, 175));
+    panel.setOutlineColor(sf::Color(200, 26, 24, 195));
     window.draw(panel);
 
     if (font == nullptr || logic == nullptr)
@@ -464,21 +464,50 @@ void QuestionBox::draw(sf::RenderWindow& window, const Level1_1* logic) const
     window.draw(hdr);
 
     // Question prompt text
-    unsigned int qSize = (unsigned int)(panelH * 0.072f);
-    if (qSize < 15) qSize = 15;
-    if (qSize > 21) qSize = 21;
+    unsigned int qSize = (unsigned int)(panelH * 0.068f);
+    if (qSize < 14) qSize = 14;
+    if (qSize > 20) qSize = 20;
     float textBottom = panelY + 42.0f;
-    drawWrappedText(window, questionText, panelX + pad, panelY + 12.0f + (float)hSize * 1.2f,
-        innerW, qSize, sf::Color(244, 238, 232), textBottom);
+    drawWrappedText(window, questionText, panelX + pad, panelY + 10.0f + (float)hSize * 1.15f,
+        innerW, qSize, sf::Color(246, 240, 234), textBottom);
+
+    // Plain-language HOW TO ANSWER hint line
+    string howTo = "";
+    if (questionType == Q_DEGREE)
+    {
+        howTo = "HOW TO ANSWER: Degree = how many streets touch this district. Count them in the LIST tab.";
+    }
+    else if (questionType == Q_NEIGHBOURS)
+    {
+        howTo = "HOW TO ANSWER: Click every district directly connected to it on the map, then press SUBMIT.";
+    }
+    else if (questionType == Q_MATRIX)
+    {
+        howTo = "HOW TO ANSWER: Look at the MATRIX tab. 1 means a street exists, 0 means none.";
+    }
+    else if (questionType == Q_CHOICE)
+    {
+        howTo = "HOW TO ANSWER: Pick the best answer, then press SUBMIT.";
+    }
+
+    if (howTo != "")
+    {
+        unsigned int hintSize = (unsigned int)(panelH * 0.056f);
+        if (hintSize < 12) hintSize = 12;
+        if (hintSize > 16) hintSize = 16;
+        float hintBottom = textBottom;
+        drawWrappedText(window, howTo, panelX + pad, textBottom + 3.0f,
+            innerW, hintSize, sf::Color(255, 222, 130), hintBottom);
+    }
 
     bool solved = logic->isCurrentQuestionSolved();
 
     // Draw answer controls
     if (questionType == Q_NEIGHBOURS)
     {
-        float boxTop = panelY + panelH * 0.39f;
-        float boxH = panelH * 0.24f;
-        if (boxH < 44.0f) boxH = 44.0f;
+        float boxTop = panelY + panelH * 0.46f;
+        float boxH = panelH * 0.22f;
+        if (boxH < 42.0f) boxH = 42.0f;
 
         sf::RectangleShape selBox(sf::Vector2f(innerW, boxH));
         selBox.setPosition(panelX + pad, boxTop);

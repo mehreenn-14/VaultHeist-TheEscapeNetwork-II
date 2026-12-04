@@ -2,6 +2,7 @@
 
 #include "LevelManager.h"
 #include "Validator.h"
+#include "ScoreManager.h"
 using namespace std;
 
 // Level status codes (plain const int, no enums)
@@ -17,10 +18,8 @@ class Level1_1
 {
 private:
     LevelData* data;
+    ScoreManager* scoreManager;
     int currentQuestion;
-    int mistakes;
-    int heat;
-    int maxHeat;
     int* playerSelection;
     int selectionCount;
     int playerNumber;
@@ -41,10 +40,11 @@ public:
         initEmpty();
     }
 
-    Level1_1(LevelData* newData)
+    Level1_1(LevelData* newData, ScoreManager* newScoreManager)
     {
         initEmpty();
         data = newData;
+        scoreManager = newScoreManager;
     }
 
     Level1_1(const Level1_1& other)
@@ -57,6 +57,7 @@ public:
     ~Level1_1();
 
     void setLevelData(LevelData* newData);
+    void setScoreManager(ScoreManager* newScoreManager);
     void start();
     void toggleVertex(int v);
     void setNumber(int n);

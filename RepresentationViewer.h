@@ -26,6 +26,7 @@ private:
     int highlightVertex;
     int highlightRow;
     int highlightCol;
+    bool listOnlyMode;
 
     sf::RectangleShape* tabButtons;
     sf::Text* tabTexts;
@@ -38,6 +39,7 @@ private:
     void layoutTabs();
     void copyFrom(const RepresentationViewer& other);
     void centerText(sf::Text& text, float x, float y) const;
+    string makeShortLabel(string fullLabel) const;
 
     void drawAdjacencyList(sf::RenderWindow& window, float contentX, float contentY, float contentW, float contentH) const;
     void drawAdjacencyMatrix(sf::RenderWindow& window, float contentX, float contentY, float contentW, float contentH) const;
@@ -64,6 +66,7 @@ public:
     void setGraph(Graph* newGraph);
     void setHighlight(int vertexId, int rowId, int colId);
     void setActiveTab(int newTab);
+    void setListOnlyMode(bool enabled);
     int getActiveTab() const;
 
     void handleEvent(const sf::Event& event, const sf::RenderWindow& window);

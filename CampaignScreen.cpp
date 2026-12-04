@@ -9,9 +9,8 @@ void CampaignScreen::initEmpty()
     windowH = 720.0f;
     bgTexture = nullptr;
     bgLoaded = false;
+    scoreManager = nullptr;
     stopCount = 0;
-    stopStatus = nullptr;
-    stopStars = nullptr;
     stopActs = nullptr;
     stopCodes = nullptr;
     stopTitles = nullptr;
@@ -27,12 +26,6 @@ void CampaignScreen::clearMemory()
 {
     delete bgTexture;
     bgTexture = nullptr;
-
-    delete[] stopStatus;
-    stopStatus = nullptr;
-
-    delete[] stopStars;
-    stopStars = nullptr;
 
     delete[] stopActs;
     stopActs = nullptr;
@@ -59,8 +52,6 @@ void CampaignScreen::allocateStops()
     bgTexture = new sf::Texture();
 
     stopCount = 10;
-    stopStatus = new int[stopCount];
-    stopStars = new int[stopCount];
     stopActs = new int[stopCount];
     stopCodes = new string[stopCount];
     stopTitles = new string[stopCount];
@@ -81,8 +72,6 @@ void CampaignScreen::allocateStops()
 
     for (int i = 0; i < stopCount; i++)
     {
-        stopStatus[i] = (i == 0) ? STOP_AVAILABLE : STOP_LOCKED;
-        stopStars[i] = 0;
         stopPositions[i] = sf::Vector2f(0.0f, 0.0f);
     }
 }
@@ -93,17 +82,13 @@ void CampaignScreen::copyFrom(const CampaignScreen& other)
     windowH = other.windowH;
     font = other.font;
     bgLoaded = other.bgLoaded;
+    scoreManager = other.scoreManager; // borrowed pointer
     backHovered = other.backHovered;
     hoveredStop = other.hoveredStop;
     selectedLevelIndex = other.selectedLevelIndex;
     action = other.action;
 
     allocateStops();
-    for (int i = 0; i < stopCount; i++)
-    {
-        stopStatus[i] = other.stopStatus[i];
-        stopStars[i] = other.stopStars[i];
-    }
 
     if (bgLoaded && other.bgTexture != nullptr && bgTexture != nullptr)
     {
@@ -224,6 +209,47 @@ void CampaignScreen::setupLayout()
     centerText(backButtonText, btnX + btnW / 2.0f, btnY + btnH / 2.0f);
 }
 
+void CampaignScreen::setScoreManager(ScoreManager* newScoreManager)
+{
+    scoreManager = newScoreManager;
+}
+
+int CampaignScreen::getStopStatus(int index) const
+{
+    // Unlock rule: Level 1.1 is always AVAILABLE; Level 1.2 unlocks when 1.1 is COMPLETED;
+    // Levels 2.1 to 5.2 remain LOCKED regardless of completion.
+    if (index < 0 || index >= stopCount)
+    {
+        return STOP_LOCKED;
+    }
+    if (index >= 2)
+    {
+        return STOP_LOCKED;
+    }
+    if (scoreManager != nullptr && scoreManager->isLevelCompleted(index))
+    {
+        return STOP_COMPLETED;
+    }
+    if (index == 0)
+    {
+        return STOP_AVAILABLE;
+    }
+    if (index == 1 && scoreManager != nullptr && scoreManager->isLevelCompleted(0))
+    {
+        return STOP_AVAILABLE;
+    }
+    return STOP_LOCKED;
+}
+
+int CampaignScreen::getStopStars(int index) const
+{
+    if (scoreManager == nullptr || index < 0 || index >= stopCount)
+    {
+        return 0;
+    }
+    return scoreManager->getBestStars(index);
+}
+
 bool CampaignScreen::load()
 {
     if (!font.loadFromFile("assets/fonts/BebasNeue-Regular.ttf"))
@@ -291,7 +317,8 @@ void CampaignScreen::handleEvent(const sf::Event& event, const sf::RenderWindow&
                 if (stopCards[i].getGlobalBounds().contains(mouse))
                 {
                     // Clicking an AVAILABLE (or COMPLETED) stop starts that level; LOCKED does nothing
-                    if (stopStatus[i] == STOP_AVAILABLE || stopStatus[i] == STOP_COMPLETED)
+                    int st = getStopStatus(i);
+                    if (st == STOP_AVAILABLE || st == STOP_COMPLETED)
                     {
                         selectedLevelIndex = i;
                         action = CAMPAIGN_ACTION_PLAY_LEVEL;
@@ -483,7 +510,7 @@ void CampaignScreen::draw(sf::RenderWindow& window) const
     {
         for (int i = 0; i < stopCount - 1; i++)
         {
-            bool segUnlocked = (stopStatus[i] == STOP_COMPLETED);
+            bool segUnlocked = (getStopStatus(i) == STOP_COMPLETED);
             drawStreetSegment(window, stopPositions[i], stopPositions[i + 1], segUnlocked);
         }
     }
@@ -497,7 +524,8 @@ void CampaignScreen::draw(sf::RenderWindow& window) const
             sf::RectangleShape card = stopCards[i];
             float cw = card.getSize().x;
             float ch = card.getSize().y;
-            int st = stopStatus[i];
+            int st = getStopStatus(i);
+            int starsEarned = getStopStars(i);
             bool isHov = (i == hoveredStop) && (st == STOP_AVAILABLE || st == STOP_COMPLETED);
 
             sf::Color fillCol(28, 28, 32, 230);
@@ -599,7 +627,7 @@ void CampaignScreen::draw(sf::RenderWindow& window) const
                 float starStep = 18.0f;
                 for (int s = 0; s < 3; s++)
                 {
-                    drawMiniStar(window, starStart + (float)s * starStep, pillY, 7.5f, s < stopStars[i]);
+                    drawMiniStar(window, starStart + (float)s * starStep, pillY, 7.5f, s < starsEarned);
                 }
             }
             else
@@ -665,19 +693,6 @@ void CampaignScreen::draw(sf::RenderWindow& window) const
     }
     window.draw(btn);
     window.draw(bTxt);
-}
-
-void CampaignScreen::markLevelCompleted(int index, int stars)
-{
-    if (index < 0 || index >= stopCount || stopStatus == nullptr || stopStars == nullptr)
-    {
-        return;
-    }
-    stopStatus[index] = STOP_COMPLETED;
-    if (stars > stopStars[index])
-    {
-        stopStars[index] = stars;
-    }
 }
 
 int CampaignScreen::getAction() const

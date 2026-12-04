@@ -10,6 +10,10 @@ const int Q_NEIGHBOURS = 1;
 const int Q_MATRIX = 2;
 const int Q_CHOICE = 3;
 
+// Level kind codes (plain const int, no enums)
+const int LEVEL_QUIZ = 0;
+const int LEVEL_TRAVERSAL = 1;
+
 struct Question
 {
     int type;
@@ -49,13 +53,32 @@ private:
     string id, title, objective;
     int act;
     int maxHeat;
+    int levelKind;
+    int startVertex;
+    bool showWeights;
     Graph* g;
     Question* questions;
     int qcount;
 
+    // Traversal level expected outputs (dynamic arrays owned by LevelData)
+    int* expectedBfsOrder;
+    int expectedBfsOrderCount;
+    int* expectedBfsParent;
+    int expectedBfsParentCount;
+    int* expectedDfsOrder;
+    int expectedDfsOrderCount;
+    int* expectedDfsParent;
+    int expectedDfsParentCount;
+    int* expectedComponentId;
+    int expectedComponentIdCount;
+    bool expectedHasCycle;
+    int* expectedCycleEdges;
+    int expectedCycleEdgesCount;
+
     void initEmpty();
     void clear();
     void copyFrom(const LevelData& other);
+    void copyIntArray(int*& dest, int& destCount, const int* src, int srcCount);
 
 public:
     LevelData()
@@ -73,19 +96,44 @@ public:
     ~LevelData();
 
     void setMeta(string newId, string newTitle, string newObjective, int newAct, int newMaxHeat);
+    void setLevelKind(int newLevelKind);
+    void setStartVertex(int newStartVertex);
+    void setShowWeights(bool newShowWeights);
     void setGraph(Graph* newGraph);
     void allocateQuestions(int newCount);
     void setQuestion(int index, const Question& newQuestion);
+
+    void setExpectedBfs(const int* newOrder, int newOrderCount, const int* newParent, int newParentCount);
+    void setExpectedDfs(const int* newOrder, int newOrderCount, const int* newParent, int newParentCount);
+    void setExpectedComponentId(const int* newCompId, int newCount);
+    void setExpectedCycle(bool newHasCycle, const int* newCycleEdges, int newCycleEdgeCount);
 
     string getId() const;
     string getTitle() const;
     string getObjective() const;
     int getAct() const;
     int getMaxHeat() const;
+    int getLevelKind() const;
+    int getStartVertex() const;
+    bool getShowWeights() const;
     Graph* getGraph() const;
     Question* getQuestions() const;
     const Question& getQuestion(int index) const;
     int getQuestionCount() const;
+
+    const int* getExpectedBfsOrder() const;
+    int getExpectedBfsOrderCount() const;
+    const int* getExpectedBfsParent() const;
+    int getExpectedBfsParentCount() const;
+    const int* getExpectedDfsOrder() const;
+    int getExpectedDfsOrderCount() const;
+    const int* getExpectedDfsParent() const;
+    int getExpectedDfsParentCount() const;
+    const int* getExpectedComponentId() const;
+    int getExpectedComponentIdCount() const;
+    bool getExpectedHasCycle() const;
+    const int* getExpectedCycleEdges() const;
+    int getExpectedCycleEdgesCount() const;
 };
 
 class LevelManager

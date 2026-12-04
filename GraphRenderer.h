@@ -13,6 +13,11 @@ const int VSTATE_PROCESSED = 3;
 const int VSTATE_CORRECT = 4;
 const int VSTATE_WRONG = 5;
 
+// Edge visual state codes (Manual Section 6.3, plain const int)
+const int ESTATE_NEUTRAL = 0;
+const int ESTATE_ACCEPTED = 1;
+const int ESTATE_REJECTED = 2;
+
 class GraphRenderer
 {
 private:
@@ -30,9 +35,15 @@ private:
     string* vertexBadges;
     int vertexCapacity;
 
+    int* edgeStates;
+    string* edgeBadges;
+    int edgeCapacity;
+
     int hoveredVertex;
+    int hoveredEdge;
     int focusVertexA;
     int focusVertexB;
+    bool showWeights;
 
     void initEmpty();
     void clearArrays();
@@ -63,10 +74,16 @@ public:
 
     void clearStates();
     void setVertexState(int v, int state, string badge);
+    void clearEdgeStates();
+    void setEdgeState(int edgeIndex, int state, string badge);
+    void setShowWeights(bool newShowWeights);
     void setFocusVertices(int vA, int vB);
     void setHoveredVertex(int v);
+    void setHoveredEdge(int edgeIndex);
 
     int getHoveredVertex() const;
+    int getHoveredEdge() const;
     int hitTest(sf::Vector2f point) const;
+    int hitTestEdge(sf::Vector2f point) const;
     void draw(sf::RenderWindow& window) const;
 };

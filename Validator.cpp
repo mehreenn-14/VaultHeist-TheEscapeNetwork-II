@@ -1,4 +1,5 @@
 #include "Validator.h"
+#include "GraphAlgorithms.h"
 #include <iostream>
 using namespace std;
 
@@ -65,6 +66,71 @@ bool Validator::setsEqual(const int* setA, int countA, const int* setB, int coun
     return true;
 }
 
+bool Validator::arraysEqual(const int* arrA, int countA, const int* arrB, int countB) const
+{
+    if (countA != countB)
+    {
+        return false;
+    }
+    if (countA == 0)
+    {
+        return true;
+    }
+    if (arrA == nullptr || arrB == nullptr)
+    {
+        return false;
+    }
+    for (int i = 0; i < countA; i++)
+    {
+        if (arrA[i] != arrB[i])
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+void Validator::markReachableSkippingEdge(Graph* graph, int start, int skipU, int skipV, bool* reachable) const
+{
+    if (graph == nullptr || reachable == nullptr || !graph->hasVertex(start))
+    {
+        return;
+    }
+
+    int V = graph->getVertexCount();
+    int* q = new int[V];
+    int front = 0;
+    int rear = 0;
+
+    reachable[start] = true;
+    q[rear] = start;
+    rear++;
+
+    while (front < rear)
+    {
+        int curr = q[front];
+        front++;
+
+        int deg = graph->getNeighbourCount(curr);
+        for (int i = 0; i < deg; i++)
+        {
+            int nb = graph->getNeighbour(curr, i);
+            if ((curr == skipU && nb == skipV) || (curr == skipV && nb == skipU))
+            {
+                continue;
+            }
+            if (graph->hasVertex(nb) && !reachable[nb])
+            {
+                reachable[nb] = true;
+                q[rear] = nb;
+                rear++;
+            }
+        }
+    }
+
+    delete[] q;
+}
+
 int Validator::matrixEntryFromAdjList(Graph* graph, int row, int col) const
 {
     if (graph == nullptr || !graph->hasVertex(row) || !graph->hasVertex(col))
@@ -80,6 +146,32 @@ int Validator::matrixEntryFromAdjList(Graph* graph, int row, int col) const
         }
     }
     return 0;
+}
+
+string Validator::formatDistrictList(Graph* graph, const int* ids, int count) const
+{
+    if (graph == nullptr || ids == nullptr || count <= 0)
+    {
+        return "";
+    }
+
+    string result = "";
+    for (int i = 0; i < count; i++)
+    {
+        if (i > 0)
+        {
+            if (i == count - 1)
+            {
+                result += " and ";
+            }
+            else
+            {
+                result += ", ";
+            }
+        }
+        result += graph->getVertex(ids[i]).label;
+    }
+    return result;
 }
 
 bool Validator::representationsAgree(Graph* graph) const
@@ -274,6 +366,228 @@ bool Validator::matchesExpected(const Question& question, Graph* graph) const
     return false;
 }
 
+bool Validator::validateTraversal(Graph* graph, int start, const int* order, int orderCount, const int* parent) const
+{
+    if (graph == nullptr || !graph->hasVertex(start) || order == nullptr || parent == nullptr || orderCount <= 0)
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+
+    // Independent reachability check from start (does not call GraphAlgorithms)
+    bool* reachable = new bool[V];
+    bool* seen = new bool[V];
+    for (int i = 0; i < V; i++)
+    {
+        reachable[i] = false;
+        seen[i] = false;
+    }
+
+    markReachableSkippingEdge(graph, start, -1, -1, reachable);
+
+    int reachableCount = 0;
+    for (int i = 0; i < V; i++)
+    {
+        if (reachable[i])
+        {
+            reachableCount++;
+        }
+    }
+
+    bool valid = true;
+
+    // Every reachable vertex must appear exactly once, and no unreachable vertex may appear
+    if (orderCount != reachableCount || order[0] != start || parent[start] != -1)
+    {
+        valid = false;
+    }
+
+    if (valid)
+    {
+        for (int i = 0; i < orderCount; i++)
+        {
+            int v = order[i];
+            if (!graph->hasVertex(v) || seen[v] || !reachable[v])
+            {
+                valid = false;
+                break;
+            }
+            seen[v] = true;
+        }
+    }
+
+    // Every non-start reachable vertex must have a parent connected by a real edge
+    if (valid)
+    {
+        for (int v = 0; v < V; v++)
+        {
+            if (reachable[v])
+            {
+                if (v == start)
+                {
+                    if (parent[v] != -1)
+                    {
+                        valid = false;
+                        break;
+                    }
+                }
+                else
+                {
+                    int p = parent[v];
+                    if (!graph->hasVertex(p) || !reachable[p] || matrixEntryFromAdjList(graph, p, v) != 1)
+                    {
+                        valid = false;
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                if (parent[v] != -1)
+                {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+    }
+
+    delete[] reachable;
+    delete[] seen;
+    return valid;
+}
+
+bool Validator::validateComponents(Graph* graph, const int* componentId) const
+{
+    if (graph == nullptr || componentId == nullptr || graph->getVertexCount() <= 0)
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    // Every edge must join two vertices with the same component id
+    for (int i = 0; i < E; i++)
+    {
+        Edge e = graph->getEdge(i);
+        if (!graph->hasVertex(e.from) || !graph->hasVertex(e.to))
+        {
+            return false;
+        }
+        if (componentId[e.from] != componentId[e.to])
+        {
+            return false;
+        }
+    }
+
+    // Count distinct component ids supplied
+    int* distinctIds = new int[V];
+    int distinctCount = 0;
+    for (int v = 0; v < V; v++)
+    {
+        if (componentId[v] < 0)
+        {
+            delete[] distinctIds;
+            return false;
+        }
+        if (!containsValue(distinctIds, distinctCount, componentId[v]))
+        {
+            distinctIds[distinctCount] = componentId[v];
+            distinctCount++;
+        }
+    }
+    delete[] distinctIds;
+
+    // Independent traversal to count components and verify exact partitioning
+    int* indepComp = new int[V];
+    bool* visited = new bool[V];
+    for (int i = 0; i < V; i++)
+    {
+        indepComp[i] = -1;
+        visited[i] = false;
+    }
+
+    int indepCount = 0;
+    for (int i = 0; i < V; i++)
+    {
+        if (!visited[i])
+        {
+            bool* reached = new bool[V];
+            for (int j = 0; j < V; j++)
+            {
+                reached[j] = false;
+            }
+            markReachableSkippingEdge(graph, i, -1, -1, reached);
+            for (int j = 0; j < V; j++)
+            {
+                if (reached[j])
+                {
+                    visited[j] = true;
+                    indepComp[j] = indepCount;
+                }
+            }
+            delete[] reached;
+            indepCount++;
+        }
+    }
+
+    bool valid = (distinctCount == indepCount);
+    if (valid)
+    {
+        for (int a = 0; a < V && valid; a++)
+        {
+            for (int b = a + 1; b < V; b++)
+            {
+                bool sameIndep = (indepComp[a] == indepComp[b]);
+                bool sameGiven = (componentId[a] == componentId[b]);
+                if (sameIndep != sameGiven)
+                {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+    }
+
+    delete[] indepComp;
+    delete[] visited;
+    return valid;
+}
+
+bool Validator::isEdgeOnCycle(Graph* graph, int edgeIndex) const
+{
+    if (graph == nullptr || edgeIndex < 0 || edgeIndex >= graph->getEdgeCount())
+    {
+        return false;
+    }
+
+    Edge e = graph->getEdge(edgeIndex);
+    if (!graph->hasVertex(e.from) || !graph->hasVertex(e.to))
+    {
+        return false;
+    }
+    if (e.from == e.to)
+    {
+        return true;
+    }
+
+    int V = graph->getVertexCount();
+    bool* reachable = new bool[V];
+    for (int i = 0; i < V; i++)
+    {
+        reachable[i] = false;
+    }
+
+    // Remove this edge virtually and test whether the other endpoint is still reachable
+    markReachableSkippingEdge(graph, e.from, e.from, e.to, reachable);
+    bool onCycle = reachable[e.to];
+
+    delete[] reachable;
+    return onCycle;
+}
+
 bool Validator::validateLevel(LevelData* levelData) const
 {
     string reason = "";
@@ -306,26 +620,164 @@ bool Validator::validateLevel(LevelData* levelData, string& errorReason) const
         return false;
     }
 
-    int qCount = levelData->getQuestionCount();
-    if (qCount <= 0)
+    if (levelData->getLevelKind() == LEVEL_QUIZ)
     {
-        errorReason = "Level contains no questions.";
-        cout << "Validation failed: " << errorReason << endl;
-        return false;
-    }
-
-    for (int i = 0; i < qCount; i++)
-    {
-        const Question& q = levelData->getQuestion(i);
-        if (!matchesExpected(q, graph))
+        int qCount = levelData->getQuestionCount();
+        if (qCount <= 0)
         {
-            errorReason = "Question " + to_string(i + 1) + " expected answer does not match the graph.";
+            errorReason = "Level contains no questions.";
             cout << "Validation failed: " << errorReason << endl;
             return false;
         }
+
+        for (int i = 0; i < qCount; i++)
+        {
+            const Question& q = levelData->getQuestion(i);
+            if (!matchesExpected(q, graph))
+            {
+                errorReason = "Question " + to_string(i + 1) + " expected answer does not match the graph.";
+                cout << "Validation failed: " << errorReason << endl;
+                return false;
+            }
+        }
+        return true;
     }
 
-    return true;
+    if (levelData->getLevelKind() == LEVEL_TRAVERSAL)
+    {
+        int V = graph->getVertexCount();
+        int E = graph->getEdgeCount();
+        int startV = levelData->getStartVertex();
+
+        if (!graph->hasVertex(startV))
+        {
+            errorReason = "Start vertex is out of range.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        GraphAlgorithms algos;
+
+        // 1. Recompute and compare BFS order and parent
+        int* bfsOrder = nullptr;
+        int bfsOrderCount = 0;
+        int* bfsParent = nullptr;
+        algos.bfs(graph, startV, bfsOrder, bfsOrderCount, bfsParent);
+
+        bool ok = true;
+        if (!validateTraversal(graph, startV, bfsOrder, bfsOrderCount, bfsParent))
+        {
+            errorReason = "Computed BFS traversal failed invariant validation.";
+            ok = false;
+        }
+        else if (!arraysEqual(bfsOrder, bfsOrderCount, levelData->getExpectedBfsOrder(), levelData->getExpectedBfsOrderCount()))
+        {
+            errorReason = "Expected BFS order in JSON does not match computed BFS order.";
+            ok = false;
+        }
+        else if (!arraysEqual(bfsParent, V, levelData->getExpectedBfsParent(), levelData->getExpectedBfsParentCount()))
+        {
+            errorReason = "Expected BFS parent array in JSON does not match computed BFS parents.";
+            ok = false;
+        }
+
+        delete[] bfsOrder;
+        delete[] bfsParent;
+        if (!ok)
+        {
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        // 2. Recompute and compare DFS order and parent
+        int* dfsOrder = nullptr;
+        int dfsOrderCount = 0;
+        int* dfsParent = nullptr;
+        algos.startDfs(graph, startV, dfsOrder, dfsOrderCount, dfsParent);
+
+        if (!validateTraversal(graph, startV, dfsOrder, dfsOrderCount, dfsParent))
+        {
+            errorReason = "Computed DFS traversal failed invariant validation.";
+            ok = false;
+        }
+        else if (!arraysEqual(dfsOrder, dfsOrderCount, levelData->getExpectedDfsOrder(), levelData->getExpectedDfsOrderCount()))
+        {
+            errorReason = "Expected DFS order in JSON does not match computed DFS order.";
+            ok = false;
+        }
+        else if (!arraysEqual(dfsParent, V, levelData->getExpectedDfsParent(), levelData->getExpectedDfsParentCount()))
+        {
+            errorReason = "Expected DFS parent array in JSON does not match computed DFS parents.";
+            ok = false;
+        }
+
+        delete[] dfsOrder;
+        delete[] dfsParent;
+        if (!ok)
+        {
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        // 3. Recompute and compare connected components
+        int* compId = nullptr;
+        algos.findComponents(graph, compId);
+
+        if (!validateComponents(graph, compId))
+        {
+            errorReason = "Computed connected components failed invariant validation.";
+            ok = false;
+        }
+        else if (!arraysEqual(compId, V, levelData->getExpectedComponentId(), levelData->getExpectedComponentIdCount()))
+        {
+            errorReason = "Expected component IDs in JSON do not match computed components.";
+            ok = false;
+        }
+
+        delete[] compId;
+        if (!ok)
+        {
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        // 4. Recompute and compare cycle flag and cycle edges
+        bool actualHasCycle = algos.hasCycle(graph);
+        if (actualHasCycle != levelData->getExpectedHasCycle())
+        {
+            errorReason = "Expected hasCycle in JSON does not match computed cycle detection.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        int* actualCycleEdges = (E > 0) ? new int[E] : nullptr;
+        int actualCycleCount = 0;
+        for (int i = 0; i < E; i++)
+        {
+            if (isEdgeOnCycle(graph, i))
+            {
+                actualCycleEdges[actualCycleCount] = i;
+                actualCycleCount++;
+            }
+        }
+
+        bool cycleEdgesMatch = setsEqual(actualCycleEdges, actualCycleCount,
+            levelData->getExpectedCycleEdges(), levelData->getExpectedCycleEdgesCount());
+        delete[] actualCycleEdges;
+
+        if (!cycleEdgesMatch)
+        {
+            errorReason = "Expected cycle edges in JSON do not match computed cycle edges.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        return true;
+    }
+
+    errorReason = "Unknown level kind.";
+    cout << "Validation failed: " << errorReason << endl;
+    return false;
 }
 
 string Validator::getReferenceAnswer(const Question& question, Graph* graph) const
@@ -386,14 +838,33 @@ string Validator::getExplanation(const Question& question, Graph* graph) const
     if (question.type == Q_DEGREE)
     {
         Vertex v = graph->getVertex(question.vertexA);
-        int deg = degreeOf(graph, question.vertexA);
-        return v.label + " has " + to_string(deg) + " incident street(s) in its adjacency list.";
+        int count = 0;
+        int* nbs = neighboursOf(graph, question.vertexA, count);
+        string listStr = formatDistrictList(graph, nbs, count);
+        delete[] nbs;
+        nbs = nullptr;
+
+        if (count == 0)
+        {
+            return v.label + " has 0 streets, so its degree is 0.";
+        }
+        string streetWord = (count == 1) ? " street" : " streets";
+        return v.label + " has " + to_string(count) + streetWord + " (to " + listStr + "), so its degree is " + to_string(count) + ".";
     }
     else if (question.type == Q_NEIGHBOURS)
     {
         Vertex v = graph->getVertex(question.vertexA);
-        int deg = degreeOf(graph, question.vertexA);
-        return v.label + " connects directly to " + to_string(deg) + " district(s): " + getReferenceAnswer(question, graph) + ".";
+        int count = 0;
+        int* nbs = neighboursOf(graph, question.vertexA, count);
+        string listStr = formatDistrictList(graph, nbs, count);
+        delete[] nbs;
+        nbs = nullptr;
+
+        if (count == 0)
+        {
+            return v.label + " has no directly connected districts.";
+        }
+        return v.label + " is directly connected to " + listStr + ".";
     }
     else if (question.type == Q_MATRIX)
     {
@@ -402,13 +873,13 @@ string Validator::getExplanation(const Question& question, Graph* graph) const
         int val = matrixEntryFromAdjList(graph, question.row, question.col);
         if (val == 1)
         {
-            return "matrix[" + to_string(r.id) + "][" + to_string(c.id) + "] = 1 because a direct street links " + r.label + " and " + c.label + ".";
+            return "matrix[" + to_string(r.id) + "][" + to_string(c.id) + "] = 1 because a street links " + r.label + " and " + c.label + ".";
         }
-        return "matrix[" + to_string(r.id) + "][" + to_string(c.id) + "] = 0 because there is no direct street between " + r.label + " and " + c.label + ".";
+        return "matrix[" + to_string(r.id) + "][" + to_string(c.id) + "] = 0 because there is no street between " + r.label + " and " + c.label + ".";
     }
     else if (question.type == Q_CHOICE)
     {
-        return "An adjacency matrix checks matrix[u][v] directly in O(1) time.";
+        return "An adjacency matrix can be checked at matrix[u][v] directly, which takes constant (O(1)) time.";
     }
     return "";
 }

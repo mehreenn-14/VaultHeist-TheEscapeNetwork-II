@@ -4,6 +4,7 @@
 #include <string>
 #include "LevelManager.h"
 #include "level1_1.h"
+#include "Level1_2.h"
 #include "GraphRenderer.h"
 #include "RepresentationViewer.h"
 #include "QuestionBox.h"
@@ -28,7 +29,9 @@ private:
 
     sf::Font font;
     sf::Texture* bgTextures;
+    bool* bgTextureLoaded;
     int bgTextureCount;
+    int currentBgIndex;
     sf::Sprite bgSprite;
     bool bgLoaded;
 
@@ -49,10 +52,30 @@ private:
     // Borrowed pointers (owned by caller / LevelManager)
     LevelData* levelData;
     Level1_1* logic;
+    Level1_2* logic12;
+    int currentLevelKind;
 
     // Layout boxes
     float topBarX, topBarY, topBarW, topBarH;
+    float phaseBarX, phaseBarY, phaseBarW, phaseBarH;
+    float statePanelX, statePanelY, statePanelW, statePanelH;
     float botBarX, botBarY, botBarW, botBarH;
+
+    // Level 1.2 state panel controls
+    sf::RectangleShape submitButton12;
+    sf::Text submitButtonText12;
+    bool submitHovered12;
+
+    sf::RectangleShape yesButton12;
+    sf::Text yesButtonText12;
+    bool yesHovered12;
+
+    sf::RectangleShape noButton12;
+    sf::Text noButtonText12;
+    bool noHovered12;
+
+    int feedbackState12;
+    string feedbackMessage12;
 
     int action;
     bool hasError;
@@ -65,11 +88,17 @@ private:
     void clearDynamicMemory();
     void allocateDynamicMemory();
     void copyFrom(const LevelScreen& other);
+    void selectBackgroundForAct(int act);
     void fitBackground();
     void setupLayout();
+    void updateControlButtons12();
     void centerText(sf::Text& text, float x, float y) const;
+    void drawWrappedText(sf::RenderWindow& window, string text, float x, float y, float maxW, unsigned int charSize, sf::Color color, float& outBottomY) const;
     void syncVisuals();
+    void syncVisuals12();
     void drawTopBar(sf::RenderWindow& window) const;
+    void drawPhaseBanner12(sf::RenderWindow& window) const;
+    void drawStatePanel12(sf::RenderWindow& window) const;
     void drawBottomBar(sf::RenderWindow& window) const;
     void drawErrorOverlay(sf::RenderWindow& window) const;
 
@@ -93,6 +122,7 @@ public:
 
     bool load();
     void startLevel(LevelData* newData, Level1_1* newLogic);
+    void startLevel(LevelData* newData, Level1_2* newLogic);
     void showError(string newErrorMessage);
 
     void handleEvent(const sf::Event& event, const sf::RenderWindow& window);

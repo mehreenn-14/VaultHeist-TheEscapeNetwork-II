@@ -1,5 +1,6 @@
 #include "ResultView.h"
 #include "Validator.h"
+#include "GraphAlgorithms.h"
 #include <cmath>
 using namespace std;
 
@@ -14,6 +15,7 @@ void ResultView::initEmpty()
     heat = 0;
     maxHeat = 3;
     levelTitle = "";
+    questionLines = nullptr;
     refLines = nullptr;
     expLines = nullptr;
     lineCount = 0;
@@ -27,6 +29,9 @@ void ResultView::initEmpty()
 
 void ResultView::clearMemory()
 {
+    delete[] questionLines;
+    questionLines = nullptr;
+
     delete[] refLines;
     refLines = nullptr;
 
@@ -83,13 +88,15 @@ void ResultView::copyFrom(const ResultView& other)
     levelTitle = other.levelTitle;
     hoveredButton = other.hoveredButton;
 
-    if (other.lineCount > 0 && other.refLines != nullptr && other.expLines != nullptr)
+    if (other.lineCount > 0 && other.questionLines != nullptr && other.refLines != nullptr && other.expLines != nullptr)
     {
         lineCount = other.lineCount;
+        questionLines = new string[lineCount];
         refLines = new string[lineCount];
         expLines = new string[lineCount];
         for (int i = 0; i < lineCount; i++)
         {
+            questionLines[i] = other.questionLines[i];
             refLines[i] = other.refLines[i];
             expLines[i] = other.expLines[i];
         }
@@ -120,6 +127,32 @@ void ResultView::centerText(sf::Text& text, float x, float y) const
     sf::FloatRect bounds = text.getLocalBounds();
     text.setOrigin(bounds.left + bounds.width / 2.0f, bounds.top + bounds.height / 2.0f);
     text.setPosition(x, y);
+}
+
+void ResultView::drawSummaryLine(sf::RenderWindow& window, string text, float x, float y, float maxW, unsigned int baseSize, sf::Color color) const
+{
+    if (font == nullptr || text == "")
+    {
+        return;
+    }
+    sf::Text lTxt;
+    lTxt.setFont(*font);
+    lTxt.setString(text);
+    lTxt.setCharacterSize(baseSize);
+    lTxt.setLetterSpacing(1.0f);
+    lTxt.setFillColor(color);
+
+    sf::FloatRect lb = lTxt.getLocalBounds();
+    if (lb.width > maxW && lb.width > 1.0f)
+    {
+        unsigned int shrunk = (unsigned int)((float)baseSize * (maxW / lb.width));
+        if (shrunk < 10) shrunk = 10;
+        lTxt.setCharacterSize(shrunk);
+        lb = lTxt.getLocalBounds();
+    }
+    lTxt.setOrigin(lb.left, lb.top + lb.height / 2.0f);
+    lTxt.setPosition(x, y);
+    window.draw(lTxt);
 }
 
 void ResultView::drawStarShape(sf::RenderWindow& window, float cx, float cy, float outerR, bool filled) const
@@ -157,19 +190,19 @@ void ResultView::layoutButtons()
         return;
     }
 
-    float cardW = windowW * 0.78f;
-    float cardH = windowH * 0.84f;
+    float cardW = windowW * 0.82f;
+    float cardH = windowH * 0.90f;
     float cardX = (windowW - cardW) / 2.0f;
     float cardY = (windowH - cardH) / 2.0f;
 
     float btnGap = cardW * 0.03f;
     float btnW = (cardW * 0.84f - 2.0f * btnGap) / 3.0f;
-    float btnH = cardH * 0.085f;
-    if (btnH < 38.0f) btnH = 38.0f;
-    if (btnH > 52.0f) btnH = 52.0f;
+    float btnH = cardH * 0.072f;
+    if (btnH < 36.0f) btnH = 36.0f;
+    if (btnH > 48.0f) btnH = 48.0f;
 
     float startX = cardX + cardW * 0.08f;
-    float btnY = cardY + cardH - btnH - cardH * 0.04f;
+    float btnY = cardY + cardH - btnH - cardH * 0.025f;
 
     for (int i = 0; i < buttonCount; i++)
     {
@@ -206,6 +239,8 @@ void ResultView::setWindowSize(float newW, float newH)
 
 void ResultView::populate(const Level1_1* logic)
 {
+    delete[] questionLines;
+    questionLines = nullptr;
     delete[] refLines;
     refLines = nullptr;
     delete[] expLines;
@@ -232,6 +267,7 @@ void ResultView::populate(const Level1_1* logic)
     if (qCount > 0 && graph != nullptr)
     {
         lineCount = qCount;
+        questionLines = new string[lineCount];
         refLines = new string[lineCount];
         expLines = new string[lineCount];
 
@@ -241,10 +277,240 @@ void ResultView::populate(const Level1_1* logic)
             const Question& q = data->getQuestion(i);
             string ans = validator.getReferenceAnswer(q, graph);
             string exp = validator.getExplanation(q, graph);
-            refLines[i] = "Q" + to_string(i + 1) + ": " + ans;
-            expLines[i] = exp;
+            questionLines[i] = "Question " + to_string(i + 1) + ": " + q.text;
+            refLines[i] = "Correct answer: " + ans;
+            expLines[i] = "Why: " + exp;
         }
     }
+
+    layoutButtons();
+}
+
+void ResultView::populate(const Level1_2* logic12)
+{
+    delete[] questionLines;
+    questionLines = nullptr;
+    delete[] refLines;
+    refLines = nullptr;
+    delete[] expLines;
+    expLines = nullptr;
+    lineCount = 0;
+    hoveredButton = -1;
+
+    if (logic12 == nullptr || logic12->getData() == nullptr || logic12->getData()->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    LevelData* data = logic12->getData();
+    Graph* graph = data->getGraph();
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+    int startV = logic12->getStartVertex();
+
+    won = (logic12->getStatus() == STATUS_WON);
+    stars = logic12->getStars();
+    mistakes = logic12->getMistakes();
+    heat = logic12->getHeat();
+    maxHeat = logic12->getMaxHeat();
+    levelTitle = "LEVEL " + data->getId() + " - " + data->getTitle();
+
+    // Recompute reference results independently to compare and verify
+    GraphAlgorithms algos;
+    Validator validator;
+
+    int* refBfsOrder = nullptr;
+    int refBfsCount = 0;
+    int* refBfsParent = nullptr;
+    algos.bfs(graph, startV, refBfsOrder, refBfsCount, refBfsParent);
+
+    int* refDfsOrder = nullptr;
+    int refDfsCount = 0;
+    int* refDfsParent = nullptr;
+    algos.startDfs(graph, startV, refDfsOrder, refDfsCount, refDfsParent);
+
+    int* refCompId = nullptr;
+    int refCompCount = algos.findComponents(graph, refCompId);
+
+    bool actualHasCycle = algos.hasCycle(graph);
+
+    // Validate player-produced BFS and DFS traversals against invariants and reference results
+    bool bfsValid = false;
+    if (logic12->isBfsCompleted())
+    {
+        const int* pOrder = logic12->getCompletedBfsOrder();
+        int pCount = logic12->getCompletedBfsOrderCount();
+        const int* pParent = logic12->getCompletedBfsParent();
+        bool invOk = validator.validateTraversal(graph, startV, pOrder, pCount, pParent);
+        bool eqOk = (pCount == refBfsCount);
+        for (int i = 0; eqOk && i < pCount; i++)
+        {
+            if (pOrder[i] != refBfsOrder[i]) eqOk = false;
+        }
+        for (int i = 0; eqOk && i < V; i++)
+        {
+            if (pParent[i] != refBfsParent[i]) eqOk = false;
+        }
+        bfsValid = invOk && eqOk;
+    }
+
+    bool dfsValid = false;
+    if (logic12->isDfsCompleted())
+    {
+        const int* pOrder = logic12->getCompletedDfsOrder();
+        int pCount = logic12->getCompletedDfsOrderCount();
+        const int* pParent = logic12->getCompletedDfsParent();
+        bool invOk = validator.validateTraversal(graph, startV, pOrder, pCount, pParent);
+        bool eqOk = (pCount == refDfsCount);
+        for (int i = 0; eqOk && i < pCount; i++)
+        {
+            if (pOrder[i] != refDfsOrder[i]) eqOk = false;
+        }
+        for (int i = 0; eqOk && i < V; i++)
+        {
+            if (pParent[i] != refDfsParent[i]) eqOk = false;
+        }
+        dfsValid = invOk && eqOk;
+    }
+
+    bool compValid = validator.validateComponents(graph, refCompId) &&
+        (logic12->getFoundComponentCount() == logic12->getTotalComponentCount());
+
+    bool cycleValid = false;
+    if (logic12->isCycleAnswered() && logic12->getCycleAnswerYes() == actualHasCycle)
+    {
+        if (!actualHasCycle)
+        {
+            cycleValid = true;
+        }
+        else if (logic12->getAcceptedCycleEdge() >= 0 &&
+            validator.isEdgeOnCycle(graph, logic12->getAcceptedCycleEdge()))
+        {
+            cycleValid = true;
+        }
+    }
+
+    // Build readable text for BFS order & parents (show player result if completed, else reference)
+    const int* showBfsOrder = logic12->isBfsCompleted() ? logic12->getCompletedBfsOrder() : refBfsOrder;
+    int showBfsCount = logic12->isBfsCompleted() ? logic12->getCompletedBfsOrderCount() : refBfsCount;
+    const int* showBfsParent = logic12->isBfsCompleted() ? logic12->getCompletedBfsParent() : refBfsParent;
+
+    string bfsOrderStr = "";
+    string bfsParentStr = "";
+    for (int i = 0; i < showBfsCount; i++)
+    {
+        int v = showBfsOrder[i];
+        if (i > 0)
+        {
+            bfsOrderStr += " -> ";
+            bfsParentStr += ", ";
+        }
+        bfsOrderStr += graph->getVertex(v).label + " (" + to_string(v) + ")";
+        int p = showBfsParent[v];
+        if (p < 0)
+        {
+            bfsParentStr += graph->getVertex(v).label + ": start";
+        }
+        else
+        {
+            bfsParentStr += graph->getVertex(v).label + " <- " + graph->getVertex(p).label;
+        }
+    }
+
+    const int* showDfsOrder = logic12->isDfsCompleted() ? logic12->getCompletedDfsOrder() : refDfsOrder;
+    int showDfsCount = logic12->isDfsCompleted() ? logic12->getCompletedDfsOrderCount() : refDfsCount;
+    const int* showDfsParent = logic12->isDfsCompleted() ? logic12->getCompletedDfsParent() : refDfsParent;
+
+    string dfsOrderStr = "";
+    string dfsParentStr = "";
+    for (int i = 0; i < showDfsCount; i++)
+    {
+        int v = showDfsOrder[i];
+        if (i > 0)
+        {
+            dfsOrderStr += " -> ";
+            dfsParentStr += ", ";
+        }
+        dfsOrderStr += graph->getVertex(v).label + " (" + to_string(v) + ")";
+        int p = showDfsParent[v];
+        if (p < 0)
+        {
+            dfsParentStr += graph->getVertex(v).label + ": start";
+        }
+        else
+        {
+            dfsParentStr += graph->getVertex(v).label + " <- " + graph->getVertex(p).label;
+        }
+    }
+
+    // Build readable text for connected components
+    string compStr = "";
+    for (int c = 0; c < refCompCount; c++)
+    {
+        if (c > 0) compStr += "   |   ";
+        compStr += "Group " + to_string(c + 1) + ": ";
+        bool firstInComp = true;
+        for (int v = 0; v < V; v++)
+        {
+            if (refCompId[v] == c)
+            {
+                if (!firstInComp) compStr += ", ";
+                compStr += graph->getVertex(v).label + " (" + to_string(v) + ")";
+                firstInComp = false;
+            }
+        }
+    }
+
+    string cycleEdgeStr = "None selected";
+    int accEdge = logic12->getAcceptedCycleEdge();
+    if (accEdge >= 0 && accEdge < E)
+    {
+        Edge ce = graph->getEdge(accEdge);
+        cycleEdgeStr = graph->getVertex(ce.from).label + " (" + to_string(ce.from) + ") - " +
+            graph->getVertex(ce.to).label + " (" + to_string(ce.to) + ")";
+    }
+
+    lineCount = 6;
+    questionLines = new string[lineCount];
+    refLines = new string[lineCount];
+    expLines = new string[lineCount];
+
+    questionLines[0] = "Start vertex: " + graph->getVertex(startV).label + " (" + to_string(startV) + ")";
+    refLines[0] = "Network: " + to_string(V) + " districts, " + to_string(E) + " undirected streets";
+    expLines[0] = logic12->wasHelpUsed()
+        ? "Note: RUN was used, so the best rating for this attempt is capped at 1 star."
+        : "Completed without RUN (full star rating available based on mistakes).";
+
+    questionLines[1] = "BFS Traversal (level by level from " + graph->getVertex(startV).label + "):";
+    refLines[1] = "Order: " + bfsOrderStr;
+    expLines[1] = "Parents: " + bfsParentStr;
+
+    questionLines[2] = "DFS Traversal (depth-first from " + graph->getVertex(startV).label + "):";
+    refLines[2] = "Order: " + dfsOrderStr;
+    expLines[2] = "Parents: " + dfsParentStr;
+
+    questionLines[3] = "Connected Components (" + to_string(refCompCount) + " separate groups):";
+    refLines[3] = compStr;
+    expLines[3] = "Groups found: " + to_string(logic12->getFoundComponentCount()) + " of " + to_string(logic12->getTotalComponentCount()) + ".";
+
+    questionLines[4] = "Undirected Cycle Detection:";
+    refLines[4] = "Graph has a cycle: " + string(actualHasCycle ? "YES" : "NO") + "   |   Cycle street found: " + cycleEdgeStr;
+    expLines[4] = "Why: Removing a street on a cycle still leaves an alternate path between its two districts.";
+
+    questionLines[5] = "Execution Evidence Validation:";
+    refLines[5] = "Validation: BFS " + string(bfsValid ? "valid" : "not completed") +
+        " / DFS " + string(dfsValid ? "valid" : "not completed") +
+        " / Components " + string(compValid ? "valid" : "not completed") +
+        " / Cycle " + string(cycleValid ? "valid" : "not completed");
+    expLines[5] = won
+        ? "All traversal, component, and cycle checks were verified independently from the graph."
+        : "Retry the mission to complete every phase and pass all validation checks.";
+
+    delete[] refBfsOrder;
+    delete[] refBfsParent;
+    delete[] refDfsOrder;
+    delete[] refDfsParent;
+    delete[] refCompId;
 
     layoutButtons();
 }
@@ -298,8 +564,8 @@ void ResultView::draw(sf::RenderWindow& window) const
     backdrop.setFillColor(sf::Color(0, 0, 0, 185));
     window.draw(backdrop);
 
-    float cardW = windowW * 0.78f;
-    float cardH = windowH * 0.84f;
+    float cardW = windowW * 0.82f;
+    float cardH = windowH * 0.90f;
     float cardX = (windowW - cardW) / 2.0f;
     float cardY = (windowH - cardH) / 2.0f;
     float cx = windowW / 2.0f;
@@ -320,31 +586,31 @@ void ResultView::draw(sf::RenderWindow& window) const
     sf::Text title;
     title.setFont(*font);
     title.setString(won ? "OK  |  MISSION COMPLETE" : "X  |  MISSION FAILED - HEAT EXHAUSTED");
-    unsigned int titleSize = (unsigned int)(cardH * 0.068f);
-    if (titleSize < 24) titleSize = 24;
-    if (titleSize > 44) titleSize = 44;
+    unsigned int titleSize = (unsigned int)(cardH * 0.052f);
+    if (titleSize < 22) titleSize = 22;
+    if (titleSize > 38) titleSize = 38;
     title.setCharacterSize(titleSize);
-    title.setLetterSpacing(4.0f);
+    title.setLetterSpacing(3.5f);
     title.setFillColor(won ? sf::Color(96, 238, 138) : sf::Color(245, 72, 68));
-    centerText(title, cx, cardY + cardH * 0.075f);
+    centerText(title, cx, cardY + cardH * 0.055f);
     window.draw(title);
 
     sf::Text sub;
     sub.setFont(*font);
     sub.setString(levelTitle);
-    unsigned int subSize = (unsigned int)(cardH * 0.036f);
-    if (subSize < 16) subSize = 16;
+    unsigned int subSize = (unsigned int)(cardH * 0.028f);
+    if (subSize < 14) subSize = 14;
     sub.setCharacterSize(subSize);
-    sub.setLetterSpacing(3.0f);
+    sub.setLetterSpacing(2.5f);
     sub.setFillColor(sf::Color(220, 212, 206));
-    centerText(sub, cx, cardY + cardH * 0.132f);
+    centerText(sub, cx, cardY + cardH * 0.102f);
     window.draw(sub);
 
     // Stars row
-    float starY = cardY + cardH * 0.205f;
-    float starR = cardH * 0.034f;
-    if (starR < 14.0f) starR = 14.0f;
-    if (starR > 26.0f) starR = 26.0f;
+    float starY = cardY + cardH * 0.158f;
+    float starR = cardH * 0.026f;
+    if (starR < 12.0f) starR = 12.0f;
+    if (starR > 22.0f) starR = 22.0f;
     float starGap = starR * 3.0f;
 
     for (int s = 0; s < 3; s++)
@@ -357,19 +623,19 @@ void ResultView::draw(sf::RenderWindow& window) const
     stats.setFont(*font);
     stats.setString("STARS: " + to_string(stars) + " / 3    |    MISTAKES: " + to_string(mistakes) +
         "    |    HEAT: " + to_string(heat) + " / " + to_string(maxHeat));
-    unsigned int stSize = (unsigned int)(cardH * 0.033f);
-    if (stSize < 15) stSize = 15;
+    unsigned int stSize = (unsigned int)(cardH * 0.026f);
+    if (stSize < 14) stSize = 14;
     stats.setCharacterSize(stSize);
-    stats.setLetterSpacing(2.5f);
+    stats.setLetterSpacing(2.2f);
     stats.setFillColor(sf::Color(245, 218, 125));
-    centerText(stats, cx, cardY + cardH * 0.27f);
+    centerText(stats, cx, cardY + cardH * 0.212f);
     window.draw(stats);
 
-    // Reference answers + one-line explanations list
-    float listX = cardX + cardW * 0.05f;
-    float listW = cardW * 0.90f;
-    float listTop = cardY + cardH * 0.315f;
-    float listBottom = cardY + cardH * 0.845f;
+    // Reference answers + explanations list (separate lines: Question n:, Correct answer:, Why:)
+    float listX = cardX + cardW * 0.04f;
+    float listW = cardW * 0.92f;
+    float listTop = cardY + cardH * 0.245f;
+    float listBottom = cardY + cardH * 0.880f;
     float listH = listBottom - listTop;
 
     sf::RectangleShape listPanel(sf::Vector2f(listW, listH));
@@ -379,42 +645,32 @@ void ResultView::draw(sf::RenderWindow& window) const
     listPanel.setOutlineColor(sf::Color(175, 28, 28, 150));
     window.draw(listPanel);
 
-    if (lineCount > 0 && refLines != nullptr && expLines != nullptr)
+    if (lineCount > 0 && questionLines != nullptr && refLines != nullptr && expLines != nullptr)
     {
-        float pad = 10.0f;
+        float pad = 8.0f;
         float rowH = (listH - 2.0f * pad) / (float)lineCount;
-        unsigned int refSize = (unsigned int)(rowH * 0.36f);
-        if (refSize < 12) refSize = 12;
-        if (refSize > 18) refSize = 18;
+        float innerRowH = rowH - 5.0f;
+        unsigned int baseSize = (unsigned int)(innerRowH * 0.26f);
+        if (baseSize < 11) baseSize = 11;
+        if (baseSize > 17) baseSize = 17;
+        float maxLineW = listW - 2.0f * pad - 20.0f;
 
         for (int i = 0; i < lineCount; i++)
         {
             float ry = listTop + pad + (float)i * rowH;
 
-            sf::RectangleShape rowBg(sf::Vector2f(listW - 2.0f * pad, rowH - 4.0f));
+            sf::RectangleShape rowBg(sf::Vector2f(listW - 2.0f * pad, innerRowH));
             rowBg.setPosition(listX + pad, ry);
-            rowBg.setFillColor((i % 2 == 0) ? sf::Color(24, 14, 17, 170) : sf::Color(18, 11, 14, 170));
+            rowBg.setFillColor((i % 2 == 0) ? sf::Color(24, 14, 17, 175) : sf::Color(18, 11, 14, 175));
+            rowBg.setOutlineThickness(0.6f);
+            rowBg.setOutlineColor(sf::Color(110, 22, 26, 95));
             window.draw(rowBg);
 
-            sf::Text rTxt;
-            rTxt.setFont(*font);
-            rTxt.setString(refLines[i] + "   --   " + expLines[i]);
-            rTxt.setCharacterSize(refSize);
-            rTxt.setLetterSpacing(1.0f);
-            rTxt.setFillColor(sf::Color(235, 228, 222));
-
-            sf::FloatRect rb = rTxt.getLocalBounds();
-            float maxLineW = listW - 2.0f * pad - 18.0f;
-            if (rb.width > maxLineW && rb.width > 1.0f)
-            {
-                unsigned int shrunk = (unsigned int)((float)refSize * (maxLineW / rb.width));
-                if (shrunk < 11) shrunk = 11;
-                rTxt.setCharacterSize(shrunk);
-                rb = rTxt.getLocalBounds();
-            }
-            rTxt.setOrigin(rb.left, rb.top + rb.height / 2.0f);
-            rTxt.setPosition(listX + pad + 9.0f, ry + (rowH - 4.0f) / 2.0f);
-            window.draw(rTxt);
+            // Draw the 3 lines separately inside this entry
+            float lx = listX + pad + 10.0f;
+            drawSummaryLine(window, questionLines[i], lx, ry + innerRowH * 0.20f, maxLineW, baseSize, sf::Color(255, 222, 130));
+            drawSummaryLine(window, refLines[i],      lx, ry + innerRowH * 0.50f, maxLineW, baseSize, sf::Color(120, 240, 155));
+            drawSummaryLine(window, expLines[i],      lx, ry + innerRowH * 0.80f, maxLineW, baseSize, sf::Color(235, 228, 222));
         }
     }
 

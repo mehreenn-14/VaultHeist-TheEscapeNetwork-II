@@ -5,8 +5,10 @@
 #include "CampaignScreen.h"
 #include "LevelScreen.h"
 #include "LevelManager.h"
+#include "ScoreManager.h"
 #include "Validator.h"
 #include "level1_1.h"
+#include "Level1_2.h"
 using namespace std;
 
 const int SCREEN_STARTUP = 0;
@@ -36,11 +38,18 @@ int main()
         return 1;
     }
 
+    ScoreManager scoreManager;
+    campaign.setScoreManager(&scoreManager);
+
     LevelManager levelManager;
     Level1_1 level11Logic;
+    level11Logic.setScoreManager(&scoreManager);
+    Level1_2 level12Logic;
+    level12Logic.setScoreManager(&scoreManager);
     Validator validator;
 
     int currentScreen = SCREEN_STARTUP;
+    int activeLevelIndex = -1;
 
     while (window.isOpen())
     {
@@ -121,6 +130,26 @@ int main()
                     {
                         levelScreen.startLevel(data, &level11Logic);
                     }
+                    activeLevelIndex = 0;
+                    currentScreen = SCREEN_LEVEL;
+                }
+                else if (selectedIdx == 1)
+                {
+                    LevelData* data = levelManager.loadLevel("levels/level_1_2.json");
+                    string errorReason = "";
+                    if (data == nullptr)
+                    {
+                        levelScreen.showError("Could not load levels/level_1_2.json.");
+                    }
+                    else if (!validator.validateLevel(data, errorReason))
+                    {
+                        levelScreen.showError(errorReason);
+                    }
+                    else
+                    {
+                        levelScreen.startLevel(data, &level12Logic);
+                    }
+                    activeLevelIndex = 1;
                     currentScreen = SCREEN_LEVEL;
                 }
             }
@@ -130,10 +159,11 @@ int main()
             levelScreen.update();
             if (levelScreen.getAction() == LEVEL_ACTION_BACK)
             {
-                if (levelScreen.isLevelCompleted())
+                if (levelScreen.isLevelCompleted() && activeLevelIndex >= 0)
                 {
-                    campaign.markLevelCompleted(0, levelScreen.getEarnedStars());
+                    scoreManager.markLevelCompleted(activeLevelIndex, levelScreen.getEarnedStars());
                 }
+                activeLevelIndex = -1;
                 levelScreen.resetAction();
                 currentScreen = SCREEN_CAMPAIGN;
             }

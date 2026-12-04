@@ -4,6 +4,7 @@
 #include "JsonReader.h"
 #include "Graph.h"
 #include "LevelManager.h"
+#include "ScoreManager.h"
 #include "Validator.h"
 #include "level1_1.h"
 using namespace std;
@@ -203,7 +204,8 @@ static void testLevel11GameplayFlow()
     }
 
     // Perfect run -> 3 stars
-    Level1_1 game(data);
+    ScoreManager scoreManager;
+    Level1_1 game(data, &scoreManager);
     game.start();
     check(game.getStatus() == STATUS_PLAYING && game.getHeat() == 0, "start() initializes STATUS_PLAYING and heat 0");
 

@@ -2,6 +2,7 @@
 
 #include <SFML/Graphics.hpp>
 #include <string>
+#include "ScoreManager.h"
 using namespace std;
 
 // Campaign stop status codes (plain const int, no enums)
@@ -25,10 +26,11 @@ private:
     sf::Sprite bgSprite;
     bool bgLoaded;
 
-    // 10 campaign stops allocated dynamically with new[] (session-only)
+    // Borrowed pointer to session ScoreManager
+    ScoreManager* scoreManager;
+
+    // 10 campaign stops metadata allocated dynamically with new[]
     int stopCount;
-    int* stopStatus;
-    int* stopStars;
     int* stopActs;
     string* stopCodes;
     string* stopTitles;
@@ -52,6 +54,8 @@ private:
     void centerText(sf::Text& text, float x, float y) const;
     void drawStreetSegment(sf::RenderWindow& window, sf::Vector2f a, sf::Vector2f b, bool unlocked) const;
     void drawMiniStar(sf::RenderWindow& window, float cx, float cy, float outerR, bool filled) const;
+    int getStopStatus(int index) const;
+    int getStopStars(int index) const;
 
 public:
     CampaignScreen(float width, float height)
@@ -71,12 +75,12 @@ public:
     CampaignScreen& operator=(const CampaignScreen& other);
     ~CampaignScreen();
 
+    void setScoreManager(ScoreManager* newScoreManager);
     bool load();
     void handleEvent(const sf::Event& event, const sf::RenderWindow& window);
     void update();
     void draw(sf::RenderWindow& window) const;
 
-    void markLevelCompleted(int index, int stars);
     int getAction() const;
     int getSelectedLevelIndex() const;
     void resetAction();
