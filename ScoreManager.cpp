@@ -87,8 +87,24 @@ void ScoreManager::startAttempt(int newMaxHeat)
 
 void ScoreManager::addMistake()
 {
+    addMistake(1);
+}
+
+void ScoreManager::addMistake(int penalty)
+{
     mistakes++;
-    heat++;
+    if (penalty > 0)
+    {
+        heat += penalty;
+    }
+}
+
+void ScoreManager::addHeat(int amount)
+{
+    if (amount > 0)
+    {
+        heat += amount;
+    }
 }
 
 void ScoreManager::markHelpUsed()
@@ -116,6 +132,38 @@ int ScoreManager::calculateStars(bool levelWon) const
         return 3;
     }
     if (mistakes == 1)
+    {
+        return 2;
+    }
+    return 1;
+}
+
+// Route heat capacity for Level 2.1 (non-negative route costs only; never for Level 2.2)
+int ScoreManager::calculateRouteHeatCapacity(int optimalCost) const
+{
+    if (optimalCost < 0)
+    {
+        optimalCost = 0;
+    }
+    return ((3 * optimalCost + 1) / 2) + 2;
+}
+
+// Route star rating for Level 2.1 only (never for Level 2.2 with negative costs)
+int ScoreManager::calculateRouteStars(int routeCost, int optimalCost, bool levelWon) const
+{
+    if (!levelWon)
+    {
+        return 0;
+    }
+    if (helpUsed)
+    {
+        return 1;
+    }
+    if (routeCost == optimalCost && mistakes == 0)
+    {
+        return 3;
+    }
+    if (routeCost * 4 <= optimalCost * 5 && mistakes <= 1)
     {
         return 2;
     }

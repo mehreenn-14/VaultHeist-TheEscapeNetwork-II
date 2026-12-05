@@ -7,6 +7,7 @@ void Graph::initEmpty()
     vertices = nullptr;
     edges = nullptr;
     adjList = nullptr;
+    adjEdge = nullptr;
     matrix = nullptr;
     adjCount = nullptr;
     adjCapacity = nullptr;
@@ -29,6 +30,7 @@ void Graph::allocateStorage(int V, int E)
     vertices = new Vertex[vCount];
     edges = new Edge[eCapacity];
     adjList = new int*[vCount];
+    adjEdge = new int*[vCount];
     matrix = new int*[vCount];
     adjCount = new int[vCount];
     adjCapacity = new int[vCount];
@@ -39,6 +41,7 @@ void Graph::allocateStorage(int V, int E)
         adjCount[i] = 0;
         adjCapacity[i] = 2;
         adjList[i] = new int[adjCapacity[i]];
+        adjEdge[i] = new int[adjCapacity[i]];
 
         matrix[i] = new int[vCount];
         for (int j = 0; j < vCount; j++)
@@ -59,6 +62,17 @@ void Graph::clearMemory()
         }
         delete[] adjList;
         adjList = nullptr;
+    }
+
+    if (adjEdge != nullptr)
+    {
+        for (int i = 0; i < vCount; i++)
+        {
+            delete[] adjEdge[i];
+            adjEdge[i] = nullptr;
+        }
+        delete[] adjEdge;
+        adjEdge = nullptr;
     }
 
     if (matrix != nullptr)
@@ -113,6 +127,7 @@ void Graph::copyFrom(const Graph& other)
     }
 
     adjList = new int*[vCount];
+    adjEdge = new int*[vCount];
     adjCount = new int[vCount];
     adjCapacity = new int[vCount];
     matrix = new int*[vCount];
@@ -122,9 +137,11 @@ void Graph::copyFrom(const Graph& other)
         adjCount[i] = other.adjCount[i];
         adjCapacity[i] = (other.adjCapacity[i] > 0) ? other.adjCapacity[i] : 2;
         adjList[i] = new int[adjCapacity[i]];
+        adjEdge[i] = new int[adjCapacity[i]];
         for (int j = 0; j < adjCount[i]; j++)
         {
             adjList[i][j] = other.adjList[i][j];
+            adjEdge[i][j] = other.adjEdge[i][j];
         }
 
         matrix[i] = new int[vCount];
@@ -160,37 +177,33 @@ void Graph::addVertex(int newId, string newLabel, float newX, float newY)
     vertices[newId] = Vertex(newX, newY, newId, newLabel);
 }
 
-void Graph::addToAdjList(int v, int neighbour)
+void Graph::addToAdjList(int v, int neighbour, int edgeIndex)
 {
     if (v < 0 || v >= vCount || neighbour < 0 || neighbour >= vCount)
     {
         return;
     }
 
-    // Avoid duplicate neighbour entries
-    for (int i = 0; i < adjCount[v]; i++)
-    {
-        if (adjList[v][i] == neighbour)
-        {
-            return;
-        }
-    }
-
-    // Grow this vertex's adjacency list if full
+    // Grow this vertex's adjacency list and parallel edge-index list together if full
     if (adjCount[v] >= adjCapacity[v])
     {
         int newCap = adjCapacity[v] * 2;
-        int* grown = new int[newCap];
+        int* grownList = new int[newCap];
+        int* grownEdge = new int[newCap];
         for (int i = 0; i < adjCount[v]; i++)
         {
-            grown[i] = adjList[v][i];
+            grownList[i] = adjList[v][i];
+            grownEdge[i] = adjEdge[v][i];
         }
         delete[] adjList[v];
-        adjList[v] = grown;
+        delete[] adjEdge[v];
+        adjList[v] = grownList;
+        adjEdge[v] = grownEdge;
         adjCapacity[v] = newCap;
     }
 
     adjList[v][adjCount[v]] = neighbour;
+    adjEdge[v][adjCount[v]] = edgeIndex;
     adjCount[v]++;
 }
 
@@ -215,17 +228,18 @@ void Graph::addEdge(int f, int t, int w, int c, bool d)
         eCapacity = newCap;
     }
 
-    edges[eCount] = Edge(eCount, w, c, d, f, t);
+    int edgeIdx = eCount;
+    edges[edgeIdx] = Edge(edgeIdx, w, c, d, f, t);
     eCount++;
 
     // Keep all three representations synchronized from this edge input
     matrix[f][t] = 1;
-    addToAdjList(f, t);
+    addToAdjList(f, t, edgeIdx);
 
     if (!d && f != t)
     {
         matrix[t][f] = 1;
-        addToAdjList(t, f);
+        addToAdjList(t, f, edgeIdx);
     }
 }
 
@@ -300,6 +314,29 @@ int Graph::getNeighbour(int v, int idx) const
         return -1;
     }
     return adjList[v][idx];
+}
+
+int Graph::getOutCount(int v) const
+{
+    return getDegree(v);
+}
+
+int Graph::getOutNeighbour(int v, int i) const
+{
+    return getNeighbour(v, i);
+}
+
+int Graph::getOutEdgeIndex(int v, int i) const
+{
+    if (v < 0 || v >= vCount || adjEdge == nullptr)
+    {
+        return -1;
+    }
+    if (i < 0 || i >= adjCount[v])
+    {
+        return -1;
+    }
+    return adjEdge[v][i];
 }
 
 int Graph::getMatrixCell(int r, int c) const

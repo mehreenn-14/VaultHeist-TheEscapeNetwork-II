@@ -15,6 +15,8 @@ private:
     int matrixEntryFromAdjList(Graph* graph, int row, int col) const;
     string formatDistrictList(Graph* graph, const int* ids, int count) const;
     void markReachableSkippingEdge(Graph* graph, int start, int skipU, int skipV, bool* reachable) const;
+    void markDirectedReachable(Graph* graph, int start, bool* reachable) const;
+    bool findMinOutEdgeWeight(Graph* graph, int u, int v, int& outWeight) const;
 
 public:
     Validator()
@@ -34,6 +36,11 @@ public:
     bool validateTraversal(Graph* graph, int start, const int* order, int orderCount, const int* parent) const;
     bool validateComponents(Graph* graph, const int* componentId) const;
     bool isEdgeOnCycle(Graph* graph, int edgeIndex) const;
+    bool validateDijkstraResult(Graph* graph, int source, const int* dist, const int* previous) const;
+    bool validateRoute(Graph* graph, int source, const int* route, int routeLength, int routeCost,
+        int target = -1, const int* dist = nullptr) const;
+    bool validateBellmanFordResult(Graph* graph, int source, const int* dist, bool negativeCycleFlag) const;
+    bool hasNoDeadEnds(Graph* graph, int source, int target) const;
     bool validateLevel(LevelData* levelData) const;
     bool validateLevel(LevelData* levelData, string& errorReason) const;
 

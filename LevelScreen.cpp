@@ -19,8 +19,12 @@ void LevelScreen::initEmpty()
     controlCount = 0;
     hoveredControl = -1;
     levelData = nullptr;
+    levelDataTrap = nullptr;
     logic = nullptr;
     logic12 = nullptr;
+    logic21 = nullptr;
+    logic22 = nullptr;
+    lastRenderedGraph22 = nullptr;
     currentLevelKind = LEVEL_QUIZ;
     topBarX = 0.0f;
     topBarY = 0.0f;
@@ -34,6 +38,10 @@ void LevelScreen::initEmpty()
     statePanelY = 0.0f;
     statePanelW = 0.0f;
     statePanelH = 0.0f;
+    rightFullX = 0.0f;
+    rightFullY = 0.0f;
+    rightFullW = 0.0f;
+    rightFullH = 0.0f;
     botBarX = 0.0f;
     botBarY = 0.0f;
     botBarW = 0.0f;
@@ -43,6 +51,11 @@ void LevelScreen::initEmpty()
     noHovered12 = false;
     feedbackState12 = FEEDBACK_NONE;
     feedbackMessage12 = "";
+    relaxHovered22 = false;
+    skipHovered22 = false;
+    yesHovered22 = false;
+    noHovered22 = false;
+    feedbackState2 = FEEDBACK_NONE;
     action = LEVEL_ACTION_NONE;
     hasError = false;
     errorMessage = "";
@@ -119,8 +132,12 @@ void LevelScreen::copyFrom(const LevelScreen& other)
     questionBox = other.questionBox;
     resultView = other.resultView;
     levelData = other.levelData;
+    levelDataTrap = other.levelDataTrap;
     logic = other.logic;
     logic12 = other.logic12;
+    logic21 = other.logic21;
+    logic22 = other.logic22;
+    lastRenderedGraph22 = other.lastRenderedGraph22;
     currentLevelKind = other.currentLevelKind;
     topBarX = other.topBarX;
     topBarY = other.topBarY;
@@ -134,6 +151,10 @@ void LevelScreen::copyFrom(const LevelScreen& other)
     statePanelY = other.statePanelY;
     statePanelW = other.statePanelW;
     statePanelH = other.statePanelH;
+    rightFullX = other.rightFullX;
+    rightFullY = other.rightFullY;
+    rightFullW = other.rightFullW;
+    rightFullH = other.rightFullH;
     botBarX = other.botBarX;
     botBarY = other.botBarY;
     botBarW = other.botBarW;
@@ -143,6 +164,11 @@ void LevelScreen::copyFrom(const LevelScreen& other)
     noHovered12 = other.noHovered12;
     feedbackState12 = other.feedbackState12;
     feedbackMessage12 = other.feedbackMessage12;
+    relaxHovered22 = other.relaxHovered22;
+    skipHovered22 = other.skipHovered22;
+    yesHovered22 = other.yesHovered22;
+    noHovered22 = other.noHovered22;
+    feedbackState2 = other.feedbackState2;
     action = other.action;
     hasError = other.hasError;
     errorMessage = other.errorMessage;
@@ -198,6 +224,26 @@ void LevelScreen::centerText(sf::Text& text, float x, float y) const
     sf::FloatRect bounds = text.getLocalBounds();
     text.setOrigin(bounds.left + bounds.width / 2.0f, bounds.top + bounds.height / 2.0f);
     text.setPosition(x, y);
+}
+
+void LevelScreen::drawFittedText(sf::RenderWindow& window, string text, float cx, float cy, float maxW, unsigned int baseSize, sf::Color color) const
+{
+    sf::Text t;
+    t.setFont(font);
+    t.setString(text);
+    t.setCharacterSize(baseSize);
+    t.setLetterSpacing(1.0f);
+    t.setFillColor(color);
+
+    sf::FloatRect b = t.getLocalBounds();
+    if (b.width > maxW && b.width > 1.0f)
+    {
+        unsigned int shrunk = (unsigned int)((float)baseSize * (maxW / b.width));
+        if (shrunk < 10) shrunk = 10;
+        t.setCharacterSize(shrunk);
+    }
+    centerText(t, cx, cy);
+    window.draw(t);
 }
 
 void LevelScreen::drawWrappedText(sf::RenderWindow& window, string text, float x, float y, float maxW, unsigned int charSize, sf::Color color, float& outBottomY) const
@@ -324,13 +370,15 @@ void LevelScreen::setupLayout()
     botBarY = windowH - marginY - botBarH;
     botBarW = windowW - 2.0f * marginX;
 
-    float midTop = (currentLevelKind == LEVEL_TRAVERSAL)
+    bool hasBanner = (currentLevelKind == LEVEL_TRAVERSAL || currentLevelKind == LEVEL_DIJKSTRA || currentLevelKind == LEVEL_BELLMAN);
+    float midTop = hasBanner
         ? (phaseBarY + phaseBarH + marginY * 0.55f)
         : (topBarY + topBarH + marginY * 0.75f);
     float midBot = botBarY - marginY * 0.65f;
     float midH = midBot - midTop;
 
-    float leftW = (topBarW - gap) * 0.54f;
+    float leftRatio = (currentLevelKind == LEVEL_DIJKSTRA || currentLevelKind == LEVEL_BELLMAN) ? 0.50f : 0.54f;
+    float leftW = (topBarW - gap) * leftRatio;
     float rightW = (topBarW - gap) - leftW;
     float rightX = marginX + leftW + gap;
 
@@ -346,6 +394,11 @@ void LevelScreen::setupLayout()
     statePanelY = midTop + repH + marginY * 0.65f;
     statePanelW = rightW;
     statePanelH = qH;
+
+    rightFullX = rightX;
+    rightFullY = midTop;
+    rightFullW = rightW;
+    rightFullH = midH;
 
     // Level 1.2 SUBMIT button (bottom-right of state panel)
     float sPad = 14.0f;
@@ -390,6 +443,46 @@ void LevelScreen::setupLayout()
     noButtonText12.setCharacterSize(sbSize);
     noButtonText12.setLetterSpacing(2.0f);
     centerText(noButtonText12, statePanelX + sPad + ynW + ynGap + ynW / 2.0f, ynY + ynH / 2.0f);
+
+    // Level 2.2 decision buttons (RELAX / SKIP and YES / NO)
+    float b22Pad = 14.0f;
+    float b22Gap = 14.0f;
+    float b22W = (rightFullW - 2.0f * b22Pad - b22Gap) * 0.5f;
+    float b22H = 40.0f;
+    float b22Y = rightFullY + 78.0f;
+    unsigned int b22Font = 19;
+
+    relaxButton22.setSize(sf::Vector2f(b22W, b22H));
+    relaxButton22.setPosition(rightFullX + b22Pad, b22Y);
+    relaxButtonText22.setFont(font);
+    relaxButtonText22.setString("RELAX  (UPDATE DISTANCE)");
+    relaxButtonText22.setCharacterSize(b22Font);
+    relaxButtonText22.setLetterSpacing(1.8f);
+    centerText(relaxButtonText22, rightFullX + b22Pad + b22W / 2.0f, b22Y + b22H / 2.0f);
+
+    skipButton22.setSize(sf::Vector2f(b22W, b22H));
+    skipButton22.setPosition(rightFullX + b22Pad + b22W + b22Gap, b22Y);
+    skipButtonText22.setFont(font);
+    skipButtonText22.setString("SKIP  (KEEP CURRENT)");
+    skipButtonText22.setCharacterSize(b22Font);
+    skipButtonText22.setLetterSpacing(1.8f);
+    centerText(skipButtonText22, rightFullX + b22Pad + b22W + b22Gap + b22W / 2.0f, b22Y + b22H / 2.0f);
+
+    yesButton22.setSize(sf::Vector2f(b22W, b22H));
+    yesButton22.setPosition(rightFullX + b22Pad, b22Y);
+    yesButtonText22.setFont(font);
+    yesButtonText22.setString("YES  (NEGATIVE CYCLE)");
+    yesButtonText22.setCharacterSize(b22Font);
+    yesButtonText22.setLetterSpacing(1.8f);
+    centerText(yesButtonText22, rightFullX + b22Pad + b22W / 2.0f, b22Y + b22H / 2.0f);
+
+    noButton22.setSize(sf::Vector2f(b22W, b22H));
+    noButton22.setPosition(rightFullX + b22Pad + b22W + b22Gap, b22Y);
+    noButtonText22.setFont(font);
+    noButtonText22.setString("NO  (NO NEGATIVE CYCLE)");
+    noButtonText22.setCharacterSize(b22Font);
+    noButtonText22.setLetterSpacing(1.8f);
+    centerText(noButtonText22, rightFullX + b22Pad + b22W + b22Gap + b22W / 2.0f, b22Y + b22H / 2.0f);
 
     resultView.setWindowSize(windowW, windowH);
 
@@ -468,8 +561,12 @@ void LevelScreen::startLevel(LevelData* newData, Level1_1* newLogic)
     }
 
     levelData = newData;
+    levelDataTrap = nullptr;
     logic = newLogic;
     logic12 = nullptr;
+    logic21 = nullptr;
+    logic22 = nullptr;
+    lastRenderedGraph22 = nullptr;
     currentLevelKind = LEVEL_QUIZ;
     hasError = false;
     errorMessage = "";
@@ -500,6 +597,7 @@ void LevelScreen::startLevel(LevelData* newData, Level1_1* newLogic)
 
     graphRenderer.setGraph(levelData->getGraph());
     graphRenderer.setShowWeights(levelData->getShowWeights());
+    graphRenderer.setShowDistances(false);
     repViewer.setGraph(levelData->getGraph());
     repViewer.setListOnlyMode(false);
     repViewer.setActiveTab(TAB_LIST);
@@ -522,8 +620,12 @@ void LevelScreen::startLevel(LevelData* newData, Level1_2* newLogic)
     }
 
     levelData = newData;
+    levelDataTrap = nullptr;
     logic = nullptr;
     logic12 = newLogic;
+    logic21 = nullptr;
+    logic22 = nullptr;
+    lastRenderedGraph22 = nullptr;
     currentLevelKind = LEVEL_TRAVERSAL;
     hasError = false;
     errorMessage = "";
@@ -550,6 +652,7 @@ void LevelScreen::startLevel(LevelData* newData, Level1_2* newLogic)
 
     graphRenderer.setGraph(levelData->getGraph());
     graphRenderer.setShowWeights(levelData->getShowWeights());
+    graphRenderer.setShowDistances(false);
     repViewer.setGraph(levelData->getGraph());
     repViewer.setListOnlyMode(true);
     repViewer.setActiveTab(TAB_LIST);
@@ -557,6 +660,146 @@ void LevelScreen::startLevel(LevelData* newData, Level1_2* newLogic)
     setupLayout();
     updateControlButtons12();
     syncVisuals();
+}
+
+void LevelScreen::startLevel(LevelData* newData, Level2_1* newLogic)
+{
+    if (levelData != newData)
+    {
+        completedThisSession = false;
+        bestStarsEarned = 0;
+    }
+
+    levelData = newData;
+    levelDataTrap = nullptr;
+    logic = nullptr;
+    logic12 = nullptr;
+    logic21 = newLogic;
+    logic22 = nullptr;
+    lastRenderedGraph22 = nullptr;
+    currentLevelKind = LEVEL_DIJKSTRA;
+    hasError = false;
+    errorMessage = "";
+    action = LEVEL_ACTION_NONE;
+    resultPopulated = false;
+    hoveredControl = -1;
+    feedbackState2 = FEEDBACK_NONE;
+
+    if (levelData == nullptr || logic21 == nullptr || levelData->getGraph() == nullptr)
+    {
+        showError("Level data could not be loaded.");
+        return;
+    }
+
+    selectBackgroundForAct(levelData->getAct());
+
+    logic21->setLevelData(levelData);
+    logic21->start();
+
+    graphRenderer.setGraph(levelData->getGraph());
+    graphRenderer.setShowWeights(true);
+    graphRenderer.setShowDistances(true);
+
+    setupLayout();
+    updateControlButtons21();
+    syncVisuals();
+}
+
+void LevelScreen::startLevel(LevelData* newDataRoundA, LevelData* newDataRoundB, Level2_2* newLogic)
+{
+    if (levelData != newDataRoundA)
+    {
+        completedThisSession = false;
+        bestStarsEarned = 0;
+    }
+
+    levelData = newDataRoundA;
+    levelDataTrap = newDataRoundB;
+    logic = nullptr;
+    logic12 = nullptr;
+    logic21 = nullptr;
+    logic22 = newLogic;
+    lastRenderedGraph22 = nullptr;
+    currentLevelKind = LEVEL_BELLMAN;
+    hasError = false;
+    errorMessage = "";
+    action = LEVEL_ACTION_NONE;
+    resultPopulated = false;
+    hoveredControl = -1;
+    feedbackState2 = FEEDBACK_NONE;
+    relaxHovered22 = false;
+    skipHovered22 = false;
+    yesHovered22 = false;
+    noHovered22 = false;
+
+    if (levelData == nullptr || levelDataTrap == nullptr || logic22 == nullptr ||
+        levelData->getGraph() == nullptr || levelDataTrap->getGraph() == nullptr)
+    {
+        showError("Bellman-Ford level data could not be loaded.");
+        return;
+    }
+
+    selectBackgroundForAct(levelData->getAct());
+
+    logic22->setLevelData(levelData, levelDataTrap);
+    logic22->start();
+
+    lastRenderedGraph22 = logic22->getCurrentGraph();
+    graphRenderer.setGraph(lastRenderedGraph22);
+    graphRenderer.setShowWeights(true);
+    graphRenderer.setShowDistances(true);
+
+    setupLayout();
+    updateControlButtons22();
+    syncVisuals();
+}
+
+void LevelScreen::updateControlButtons21()
+{
+    if (logic21 == nullptr || controlLabels == nullptr || controlEnabled == nullptr ||
+        controlButtons == nullptr || controlTexts == nullptr)
+    {
+        return;
+    }
+
+    bool allowAlgoControls = (logic21->getPhase() == PHASE_DIJKSTRA) && (logic21->getStatus() == STATUS_PLAYING);
+
+    controlLabels[CTRL_RUN] = allowAlgoControls ? "RUN" : "RUN (N/A)";
+    controlLabels[CTRL_STEP] = allowAlgoControls ? "STEP" : "STEP (N/A)";
+    controlEnabled[CTRL_RUN] = allowAlgoControls;
+    controlEnabled[CTRL_STEP] = allowAlgoControls;
+
+    for (int i = 0; i < 2; i++)
+    {
+        controlTexts[i].setString(controlLabels[i]);
+        sf::Vector2f pos = controlButtons[i].getPosition();
+        sf::Vector2f sz = controlButtons[i].getSize();
+        centerText(controlTexts[i], pos.x + sz.x / 2.0f, pos.y + sz.y / 2.0f);
+    }
+}
+
+void LevelScreen::updateControlButtons22()
+{
+    if (logic22 == nullptr || controlLabels == nullptr || controlEnabled == nullptr ||
+        controlButtons == nullptr || controlTexts == nullptr)
+    {
+        return;
+    }
+
+    bool allowAlgoControls = (logic22->getStage() == STAGE_PASSES) && (logic22->getStatus() == STATUS_PLAYING);
+
+    controlLabels[CTRL_RUN] = allowAlgoControls ? "RUN" : "RUN (N/A)";
+    controlLabels[CTRL_STEP] = allowAlgoControls ? "STEP" : "STEP (N/A)";
+    controlEnabled[CTRL_RUN] = allowAlgoControls;
+    controlEnabled[CTRL_STEP] = allowAlgoControls;
+
+    for (int i = 0; i < 2; i++)
+    {
+        controlTexts[i].setString(controlLabels[i]);
+        sf::Vector2f pos = controlButtons[i].getPosition();
+        sf::Vector2f sz = controlButtons[i].getSize();
+        centerText(controlTexts[i], pos.x + sz.x / 2.0f, pos.y + sz.y / 2.0f);
+    }
 }
 
 void LevelScreen::updateControlButtons12()
@@ -590,8 +833,12 @@ void LevelScreen::showError(string newErrorMessage)
     errorMessage = newErrorMessage;
     action = LEVEL_ACTION_NONE;
     levelData = nullptr;
+    levelDataTrap = nullptr;
     logic = nullptr;
     logic12 = nullptr;
+    logic21 = nullptr;
+    logic22 = nullptr;
+    lastRenderedGraph22 = nullptr;
     completedThisSession = false;
     bestStarsEarned = 0;
 }
@@ -601,6 +848,16 @@ void LevelScreen::syncVisuals()
     if (currentLevelKind == LEVEL_TRAVERSAL)
     {
         syncVisuals12();
+        return;
+    }
+    if (currentLevelKind == LEVEL_DIJKSTRA)
+    {
+        syncVisuals21();
+        return;
+    }
+    if (currentLevelKind == LEVEL_BELLMAN)
+    {
+        syncVisuals22();
         return;
     }
 
@@ -815,6 +1072,169 @@ void LevelScreen::syncVisuals12()
     updateControlButtons12();
 }
 
+void LevelScreen::syncVisuals21()
+{
+    if (levelData == nullptr || logic21 == nullptr || levelData->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    Graph* graph = levelData->getGraph();
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    graphRenderer.clearStates();
+    graphRenderer.clearEdgeStates();
+    graphRenderer.clearDistanceLabels();
+    graphRenderer.setShowWeights(true);
+    graphRenderer.setShowDistances(true);
+
+    for (int v = 0; v < V; v++)
+    {
+        int d = logic21->getDist(v);
+        graphRenderer.setVertexDistanceLabel(v, (d == INF) ? "INF" : to_string(d));
+    }
+
+    int ph = logic21->getPhase();
+    if (ph == PHASE_DIJKSTRA)
+    {
+        for (int v = 0; v < V; v++)
+        {
+            if (logic21->isSettled(v))
+            {
+                graphRenderer.setVertexState(v, VSTATE_PROCESSED, "S");
+            }
+        }
+
+        int lastSet = logic21->getLastSettledVertex();
+        if (lastSet >= 0)
+        {
+            graphRenderer.setVertexState(lastSet, VSTATE_CURRENT, "S");
+        }
+        else
+        {
+            graphRenderer.setVertexState(logic21->getSource(), VSTATE_CURRENT, "START");
+        }
+
+        int wrongV = logic21->getLastWrongVertex();
+        if (wrongV >= 0)
+        {
+            graphRenderer.setVertexState(wrongV, VSTATE_WRONG, "X");
+        }
+
+        graphRenderer.setFocusVertices(lastSet, -1);
+    }
+    else
+    {
+        for (int v = 0; v < V; v++)
+        {
+            if (logic21->isSettled(v))
+            {
+                graphRenderer.setVertexState(v, VSTATE_PROCESSED, "S");
+            }
+        }
+
+        int tgt = logic21->getTarget();
+        graphRenderer.setVertexState(tgt, VSTATE_CORRECT, "GOAL");
+
+        int curV = logic21->getCurrentVertex();
+        graphRenderer.setVertexState(curV, VSTATE_CURRENT, "CUR");
+
+        int wrongV = logic21->getLastWrongVertex();
+        if (wrongV >= 0)
+        {
+            graphRenderer.setVertexState(wrongV, VSTATE_WRONG, "X");
+        }
+
+        for (int e = 0; e < E; e++)
+        {
+            int ord = logic21->getEdgeWalkOrder(e);
+            if (ord > 0)
+            {
+                graphRenderer.setEdgeState(e, ESTATE_TRAIL, to_string(ord));
+            }
+        }
+
+        graphRenderer.setFocusVertices(curV, -1);
+    }
+
+    updateControlButtons21();
+}
+
+void LevelScreen::syncVisuals22()
+{
+    if (logic22 == nullptr || logic22->getCurrentGraph() == nullptr)
+    {
+        return;
+    }
+
+    Graph* graph = logic22->getCurrentGraph();
+    if (graph != lastRenderedGraph22)
+    {
+        lastRenderedGraph22 = graph;
+        graphRenderer.setGraph(graph);
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    graphRenderer.clearStates();
+    graphRenderer.clearEdgeStates();
+    graphRenderer.clearDistanceLabels();
+    graphRenderer.setShowWeights(true);
+    graphRenderer.setShowDistances(true);
+
+    for (int v = 0; v < V; v++)
+    {
+        int d = logic22->getDist(v);
+        graphRenderer.setVertexDistanceLabel(v, (d == INF) ? "INF" : to_string(d));
+    }
+
+    int src = (logic22->getCurrentData() != nullptr) ? logic22->getCurrentData()->getSource() : 0;
+    graphRenderer.setVertexState(src, VSTATE_PROCESSED, "SRC");
+
+    int curStage = logic22->getStage();
+    int curEdge = logic22->getEdgeIndex();
+
+    for (int e = 0; e < E; e++)
+    {
+        int fb = logic22->getEdgeFeedback(e);
+        if (curStage == STAGE_PASSES && e == curEdge)
+        {
+            if (fb == BF_EDGE_WRONG)
+            {
+                graphRenderer.setEdgeState(e, ESTATE_REJECTED, "X");
+            }
+            else
+            {
+                graphRenderer.setEdgeState(e, ESTATE_CURRENT, "NOW");
+            }
+        }
+        else if (fb == BF_EDGE_RELAXED)
+        {
+            graphRenderer.setEdgeState(e, ESTATE_ACCEPTED, "OK");
+        }
+        else if (fb == BF_EDGE_SKIPPED)
+        {
+            graphRenderer.setEdgeState(e, ESTATE_SKIPPED, "SKIP");
+        }
+        else if (fb == BF_EDGE_WRONG)
+        {
+            graphRenderer.setEdgeState(e, ESTATE_REJECTED, "X");
+        }
+    }
+
+    if (curStage == STAGE_PASSES && curEdge >= 0 && curEdge < E)
+    {
+        Edge ce = graph->getEdge(curEdge);
+        graphRenderer.setVertexState(ce.from, VSTATE_CURRENT, "FROM");
+        graphRenderer.setVertexState(ce.to, VSTATE_CANDIDATE, "TO");
+    }
+
+    graphRenderer.setFocusVertices(-1, -1);
+    updateControlButtons22();
+}
+
 void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& window)
 {
     if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape)
@@ -837,6 +1257,214 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
             if (controlButtons[CTRL_BACK].getGlobalBounds().contains(mouse))
             {
                 action = LEVEL_ACTION_BACK;
+            }
+        }
+        return;
+    }
+
+    if (currentLevelKind == LEVEL_DIJKSTRA)
+    {
+        if (logic21 == nullptr || levelData == nullptr)
+        {
+            return;
+        }
+
+        if (logic21->getStatus() != STATUS_PLAYING)
+        {
+            int resAction = resultView.handleEvent(event, window);
+            if (resAction == RESULT_RETRY)
+            {
+                startLevel(levelData, logic21);
+            }
+            else if (resAction == RESULT_BACK)
+            {
+                action = LEVEL_ACTION_BACK;
+            }
+            return;
+        }
+
+        if (event.type == sf::Event::MouseMoved)
+        {
+            sf::Vector2f mouse = window.mapPixelToCoords(sf::Vector2i(event.mouseMove.x, event.mouseMove.y));
+            hoveredControl = -1;
+            if (controlButtons != nullptr)
+            {
+                for (int i = 0; i < controlCount; i++)
+                {
+                    if (controlEnabled[i] && controlButtons[i].getGlobalBounds().contains(mouse))
+                    {
+                        hoveredControl = i;
+                        break;
+                    }
+                }
+            }
+
+            int hitV = graphRenderer.hitTest(mouse);
+            if (hitV != graphRenderer.getHoveredVertex())
+            {
+                graphRenderer.setHoveredVertex(hitV);
+                syncVisuals21();
+            }
+        }
+        else if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left)
+        {
+            sf::Vector2f mouse = window.mapPixelToCoords(sf::Vector2i(event.mouseButton.x, event.mouseButton.y));
+
+            if (controlButtons != nullptr)
+            {
+                for (int i = 0; i < controlCount; i++)
+                {
+                    if (controlEnabled[i] && controlButtons[i].getGlobalBounds().contains(mouse))
+                    {
+                        if (i == CTRL_RUN)
+                        {
+                            logic21->run();
+                            feedbackState2 = FEEDBACK_NONE;
+                            syncVisuals21();
+                        }
+                        else if (i == CTRL_STEP)
+                        {
+                            logic21->step();
+                            feedbackState2 = FEEDBACK_CORRECT;
+                            syncVisuals21();
+                        }
+                        else if (i == CTRL_RESTART)
+                        {
+                            startLevel(levelData, logic21);
+                        }
+                        else if (i == CTRL_BACK)
+                        {
+                            action = LEVEL_ACTION_BACK;
+                        }
+                        return;
+                    }
+                }
+            }
+
+            int hitV = graphRenderer.hitTest(mouse);
+            if (hitV >= 0)
+            {
+                int res = logic21->pickVertex(hitV);
+                feedbackState2 = (res == ANSWER_CORRECT) ? FEEDBACK_CORRECT : FEEDBACK_WRONG;
+                syncVisuals21();
+                return;
+            }
+        }
+        return;
+    }
+
+    if (currentLevelKind == LEVEL_BELLMAN)
+    {
+        if (logic22 == nullptr || levelData == nullptr || levelDataTrap == nullptr)
+        {
+            return;
+        }
+
+        if (logic22->getStatus() != STATUS_PLAYING)
+        {
+            int resAction = resultView.handleEvent(event, window);
+            if (resAction == RESULT_RETRY)
+            {
+                startLevel(levelData, levelDataTrap, logic22);
+            }
+            else if (resAction == RESULT_BACK)
+            {
+                action = LEVEL_ACTION_BACK;
+            }
+            return;
+        }
+
+        int stg = logic22->getStage();
+        if (event.type == sf::Event::MouseMoved)
+        {
+            sf::Vector2f mouse = window.mapPixelToCoords(sf::Vector2i(event.mouseMove.x, event.mouseMove.y));
+
+            relaxHovered22 = (stg == STAGE_PASSES) && relaxButton22.getGlobalBounds().contains(mouse);
+            skipHovered22 = (stg == STAGE_PASSES) && skipButton22.getGlobalBounds().contains(mouse);
+            yesHovered22 = (stg == STAGE_QUESTION) && yesButton22.getGlobalBounds().contains(mouse);
+            noHovered22 = (stg == STAGE_QUESTION) && noButton22.getGlobalBounds().contains(mouse);
+
+            hoveredControl = -1;
+            if (controlButtons != nullptr)
+            {
+                for (int i = 0; i < controlCount; i++)
+                {
+                    if (controlEnabled[i] && controlButtons[i].getGlobalBounds().contains(mouse))
+                    {
+                        hoveredControl = i;
+                        break;
+                    }
+                }
+            }
+        }
+        else if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left)
+        {
+            sf::Vector2f mouse = window.mapPixelToCoords(sf::Vector2i(event.mouseButton.x, event.mouseButton.y));
+
+            if (controlButtons != nullptr)
+            {
+                for (int i = 0; i < controlCount; i++)
+                {
+                    if (controlEnabled[i] && controlButtons[i].getGlobalBounds().contains(mouse))
+                    {
+                        if (i == CTRL_RUN)
+                        {
+                            logic22->run();
+                            feedbackState2 = FEEDBACK_NONE;
+                            syncVisuals22();
+                        }
+                        else if (i == CTRL_STEP)
+                        {
+                            logic22->step();
+                            feedbackState2 = FEEDBACK_CORRECT;
+                            syncVisuals22();
+                        }
+                        else if (i == CTRL_RESTART)
+                        {
+                            startLevel(levelData, levelDataTrap, logic22);
+                        }
+                        else if (i == CTRL_BACK)
+                        {
+                            action = LEVEL_ACTION_BACK;
+                        }
+                        return;
+                    }
+                }
+            }
+
+            if (stg == STAGE_PASSES)
+            {
+                if (relaxButton22.getGlobalBounds().contains(mouse))
+                {
+                    int res = logic22->decide(true);
+                    feedbackState2 = (res == ANSWER_CORRECT) ? FEEDBACK_CORRECT : FEEDBACK_WRONG;
+                    syncVisuals22();
+                    return;
+                }
+                if (skipButton22.getGlobalBounds().contains(mouse))
+                {
+                    int res = logic22->decide(false);
+                    feedbackState2 = (res == ANSWER_CORRECT) ? FEEDBACK_CORRECT : FEEDBACK_WRONG;
+                    syncVisuals22();
+                    return;
+                }
+            }
+            else if (stg == STAGE_QUESTION)
+            {
+                if (yesButton22.getGlobalBounds().contains(mouse))
+                {
+                    int res = logic22->answerNegativeCycle(true);
+                    feedbackState2 = (res == ANSWER_CORRECT) ? FEEDBACK_CORRECT : FEEDBACK_WRONG;
+                    syncVisuals22();
+                    return;
+                }
+                if (noButton22.getGlobalBounds().contains(mouse))
+                {
+                    int res = logic22->answerNegativeCycle(false);
+                    feedbackState2 = (res == ANSWER_CORRECT) ? FEEDBACK_CORRECT : FEEDBACK_WRONG;
+                    syncVisuals22();
+                    return;
+                }
             }
         }
         return;
@@ -1190,6 +1818,52 @@ void LevelScreen::update()
         return;
     }
 
+    if (currentLevelKind == LEVEL_DIJKSTRA)
+    {
+        if (logic21 == nullptr)
+        {
+            return;
+        }
+        if (logic21->getStatus() != STATUS_PLAYING && !resultPopulated)
+        {
+            resultView.populate(logic21);
+            resultPopulated = true;
+            if (logic21->getStatus() == STATUS_WON)
+            {
+                completedThisSession = true;
+                int earned = logic21->getStars();
+                if (earned > bestStarsEarned)
+                {
+                    bestStarsEarned = earned;
+                }
+            }
+        }
+        return;
+    }
+
+    if (currentLevelKind == LEVEL_BELLMAN)
+    {
+        if (logic22 == nullptr)
+        {
+            return;
+        }
+        if (logic22->getStatus() != STATUS_PLAYING && !resultPopulated)
+        {
+            resultView.populate(logic22);
+            resultPopulated = true;
+            if (logic22->getStatus() == STATUS_WON)
+            {
+                completedThisSession = true;
+                int earned = logic22->getStars();
+                if (earned > bestStarsEarned)
+                {
+                    bestStarsEarned = earned;
+                }
+            }
+        }
+        return;
+    }
+
     if (currentLevelKind == LEVEL_TRAVERSAL)
     {
         if (logic12 == nullptr)
@@ -1317,6 +1991,130 @@ void LevelScreen::drawTopBar(sf::RenderWindow& window) const
         prog.setPosition(topBarX + topBarW - 20.0f, topBarY + topBarH / 2.0f);
         window.draw(prog);
     }
+    else if (currentLevelKind == LEVEL_DIJKSTRA && logic21 != nullptr)
+    {
+        string statusStr = (logic21->getPhase() == PHASE_DIJKSTRA)
+            ? "PHASE 1 OF 2: DIJKSTRA"
+            : ("PHASE 2 OF 2: ESCAPE ROUTE  |  COST: " + to_string(logic21->getRouteCost()));
+
+        sf::Text prog;
+        prog.setFont(font);
+        prog.setString(statusStr);
+        prog.setCharacterSize(oSize + 2);
+        prog.setLetterSpacing(2.5f);
+        prog.setFillColor(sf::Color(250, 208, 72));
+        sf::FloatRect pb = prog.getLocalBounds();
+        prog.setOrigin(pb.left + pb.width, pb.top + pb.height / 2.0f);
+        prog.setPosition(topBarX + topBarW - 20.0f, topBarY + topBarH / 2.0f);
+        window.draw(prog);
+    }
+    else if (currentLevelKind == LEVEL_BELLMAN && logic22 != nullptr)
+    {
+        string roundStr = (logic22->getRound() == 0) ? "ROUND A OF 2" : "ROUND B OF 2";
+        string passStr = logic22->isFinalCheckPass()
+            ? "FINAL CHECK PASS"
+            : ("PASS " + to_string(logic22->getPassNumber()) + " OF " + to_string(logic22->getTotalPasses()));
+
+        sf::Text prog;
+        prog.setFont(font);
+        prog.setString(roundStr + "  |  " + passStr);
+        prog.setCharacterSize(oSize + 2);
+        prog.setLetterSpacing(2.5f);
+        prog.setFillColor(sf::Color(250, 208, 72));
+        sf::FloatRect pb = prog.getLocalBounds();
+        prog.setOrigin(pb.left + pb.width, pb.top + pb.height / 2.0f);
+        prog.setPosition(topBarX + topBarW - 20.0f, topBarY + topBarH / 2.0f);
+        window.draw(prog);
+    }
+}
+
+void LevelScreen::drawPhaseBanner21(sf::RenderWindow& window) const
+{
+    if (logic21 == nullptr)
+    {
+        return;
+    }
+
+    sf::RectangleShape bar(sf::Vector2f(phaseBarW, phaseBarH));
+    bar.setPosition(phaseBarX, phaseBarY);
+    bar.setFillColor(sf::Color(10, 5, 7, 145));
+    bar.setOutlineThickness(1.6f);
+    bar.setOutlineColor(sf::Color(226, 30, 24, 195));
+    window.draw(bar);
+
+    string line = (logic21->getPhase() == PHASE_DIJKSTRA)
+        ? "DIJKSTRA: click the unsettled district with the smallest distance so far. The game then updates its neighbours."
+        : "ESCAPE: drive from Vault District to Airfield. Each street adds its cost to your heat. Use the table to choose the cheapest route.";
+
+    sf::Text txt;
+    txt.setFont(font);
+    txt.setString(line);
+    unsigned int pSize = (unsigned int)(phaseBarH * 0.48f);
+    if (pSize < 14) pSize = 14;
+    if (pSize > 21) pSize = 21;
+    txt.setCharacterSize(pSize);
+    txt.setLetterSpacing(1.2f);
+    txt.setFillColor(sf::Color(255, 228, 140));
+
+    sf::FloatRect tb = txt.getLocalBounds();
+    float maxW = phaseBarW - 28.0f;
+    if (tb.width > maxW && tb.width > 1.0f)
+    {
+        unsigned int shrunk = (unsigned int)((float)pSize * (maxW / tb.width));
+        if (shrunk < 11) shrunk = 11;
+        txt.setCharacterSize(shrunk);
+        tb = txt.getLocalBounds();
+    }
+    txt.setOrigin(tb.left, tb.top + tb.height / 2.0f);
+    txt.setPosition(phaseBarX + 14.0f, phaseBarY + phaseBarH / 2.0f);
+    window.draw(txt);
+}
+
+void LevelScreen::drawPhaseBanner22(sf::RenderWindow& window) const
+{
+    if (logic22 == nullptr)
+    {
+        return;
+    }
+
+    sf::RectangleShape bar(sf::Vector2f(phaseBarW, phaseBarH));
+    bar.setPosition(phaseBarX, phaseBarY);
+    bar.setFillColor(sf::Color(10, 5, 7, 145));
+    bar.setOutlineThickness(1.6f);
+    bar.setOutlineColor(sf::Color(226, 30, 24, 195));
+    window.draw(bar);
+
+    string roundStr = (logic22->getRound() == 0) ? "ROUND A of 2" : "ROUND B of 2";
+    string passStr = logic22->isFinalCheckPass()
+        ? "FINAL CHECK PASS"
+        : ("PASS " + to_string(logic22->getPassNumber()) + " of " + to_string(logic22->getTotalPasses()));
+
+    string instruction = (logic22->getStage() == STAGE_PASSES)
+        ? "Look at the highlighted street. Would travelling it give a cheaper route to its destination? Press RELAX if yes, SKIP if no."
+        : "Can any street still be relaxed? Is there a reachable negative cycle?";
+
+    sf::Text txt;
+    txt.setFont(font);
+    txt.setString(roundStr + "  |  " + passStr + "  |  " + instruction);
+    unsigned int pSize = (unsigned int)(phaseBarH * 0.46f);
+    if (pSize < 13) pSize = 13;
+    if (pSize > 20) pSize = 20;
+    txt.setCharacterSize(pSize);
+    txt.setLetterSpacing(1.1f);
+    txt.setFillColor(sf::Color(255, 228, 140));
+
+    sf::FloatRect tb = txt.getLocalBounds();
+    float maxW = phaseBarW - 28.0f;
+    if (tb.width > maxW && tb.width > 1.0f)
+    {
+        unsigned int shrunk = (unsigned int)((float)pSize * (maxW / tb.width));
+        if (shrunk < 10) shrunk = 10;
+        txt.setCharacterSize(shrunk);
+        tb = txt.getLocalBounds();
+    }
+    txt.setOrigin(tb.left, tb.top + tb.height / 2.0f);
+    txt.setPosition(phaseBarX + 14.0f, phaseBarY + phaseBarH / 2.0f);
+    window.draw(txt);
 }
 
 void LevelScreen::drawPhaseBanner12(sf::RenderWindow& window) const
@@ -1747,6 +2545,400 @@ void LevelScreen::drawStatePanel12(sf::RenderWindow& window) const
     }
 }
 
+void LevelScreen::drawStatePanel21(sf::RenderWindow& window) const
+{
+    sf::RectangleShape panel(sf::Vector2f(rightFullW, rightFullH));
+    panel.setPosition(rightFullX, rightFullY);
+    panel.setFillColor(sf::Color(10, 6, 8, 152));
+    panel.setOutlineThickness(1.8f);
+    panel.setOutlineColor(sf::Color(200, 26, 24, 195));
+    window.draw(panel);
+
+    if (logic21 == nullptr || levelData == nullptr || levelData->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    Graph* graph = levelData->getGraph();
+    int V = graph->getVertexCount();
+    float pad = 12.0f;
+    float innerW = rightFullW - 2.0f * pad;
+
+    // Panel title
+    sf::Text hdr;
+    hdr.setFont(font);
+    string hdrStr = "DIJKSTRA STATE TABLE (DIST / FROM)";
+    if (logic21->getPhase() == PHASE_ROUTE)
+    {
+        hdrStr += "   |   ROUTE COST: " + to_string(logic21->getRouteCost()) + " (OPT " + to_string(logic21->getOptimalCost()) + ")";
+    }
+    hdr.setString(hdrStr);
+    hdr.setCharacterSize(19);
+    hdr.setLetterSpacing(2.0f);
+    hdr.setFillColor(sf::Color(226, 30, 24));
+    hdr.setPosition(rightFullX + pad, rightFullY + 8.0f);
+    window.draw(hdr);
+
+    // Reserve bottom area for plain-language message box
+    float msgH = 74.0f;
+    float msgY = rightFullY + rightFullH - pad - msgH;
+
+    // Table area
+    float tblX = rightFullX + pad;
+    float tblY = rightFullY + 38.0f;
+    float tblW = innerW;
+    float tblH = (msgY - 10.0f) - tblY;
+
+    float stepColW = tblW * 0.12f;
+    if (stepColW < 54.0f) stepColW = 54.0f;
+    float colW = (tblW - stepColW) / (float)V;
+
+    // Header row + Settled marker row + up to 10 visible history rows
+    int totalRows = logic21->getHistoryCount();
+    int maxVisibleRows = 10;
+    int startRow = (totalRows > maxVisibleRows) ? (totalRows - maxVisibleRows) : 0;
+    int visRows = totalRows - startRow;
+    int totalGridRows = 2 + maxVisibleRows;
+    float rowH = tblH / (float)totalGridRows;
+    if (rowH > 34.0f) rowH = 34.0f;
+
+    // Row 0: District column headers
+    sf::RectangleShape stepHdr(sf::Vector2f(stepColW, rowH));
+    stepHdr.setPosition(tblX, tblY);
+    stepHdr.setFillColor(sf::Color(42, 14, 18, 230));
+    stepHdr.setOutlineThickness(1.0f);
+    stepHdr.setOutlineColor(sf::Color(170, 34, 34, 180));
+    window.draw(stepHdr);
+    drawFittedText(window, "STEP", tblX + stepColW / 2.0f, tblY + rowH / 2.0f, stepColW - 6.0f, 14, sf::Color(250, 224, 140));
+
+    for (int v = 0; v < V; v++)
+    {
+        float cx = tblX + stepColW + (float)v * colW;
+        sf::RectangleShape cell(sf::Vector2f(colW, rowH));
+        cell.setPosition(cx, tblY);
+        cell.setFillColor(sf::Color(42, 14, 18, 230));
+        cell.setOutlineThickness(1.0f);
+        cell.setOutlineColor(sf::Color(170, 34, 34, 180));
+        window.draw(cell);
+
+        string lbl = graph->getVertex(v).label;
+        string shortLbl = to_string(v) + " " + ((lbl.length() > 6) ? lbl.substr(0, 6) : lbl);
+        drawFittedText(window, shortLbl, cx + colW / 2.0f, tblY + rowH / 2.0f, colW - 6.0f, 13, sf::Color(246, 240, 234));
+    }
+
+    // Row 1: Settled marker per column ("S" = settled, "Q" = in queue)
+    float setY = tblY + rowH;
+    sf::RectangleShape setHdr(sf::Vector2f(stepColW, rowH));
+    setHdr.setPosition(tblX, setY);
+    setHdr.setFillColor(sf::Color(24, 18, 22, 225));
+    setHdr.setOutlineThickness(1.0f);
+    setHdr.setOutlineColor(sf::Color(120, 40, 44, 150));
+    window.draw(setHdr);
+    drawFittedText(window, "SETTLED", tblX + stepColW / 2.0f, setY + rowH / 2.0f, stepColW - 6.0f, 13, sf::Color(195, 225, 225));
+
+    for (int v = 0; v < V; v++)
+    {
+        float cx = tblX + stepColW + (float)v * colW;
+        bool settled = logic21->isSettled(v);
+        sf::RectangleShape cell(sf::Vector2f(colW, rowH));
+        cell.setPosition(cx, setY);
+        cell.setFillColor(settled ? sf::Color(24, 88, 92, 220) : sf::Color(22, 16, 20, 200));
+        cell.setOutlineThickness(1.0f);
+        cell.setOutlineColor(settled ? sf::Color(110, 210, 215) : sf::Color(90, 60, 64, 130));
+        window.draw(cell);
+
+        drawFittedText(window, settled ? "S" : "Q", cx + colW / 2.0f, setY + rowH / 2.0f,
+            colW - 6.0f, 14, settled ? sf::Color(145, 245, 245) : sf::Color(145, 140, 142));
+    }
+
+    // History rows
+    for (int r = 0; r < visRows; r++)
+    {
+        int histIdx = startRow + r;
+        const DijkstraRow& row = logic21->getHistoryRow(histIdx);
+        float ry = tblY + (float)(r + 2) * rowH;
+
+        sf::RectangleShape sCell(sf::Vector2f(stepColW, rowH));
+        sCell.setPosition(tblX, ry);
+        sCell.setFillColor((r % 2 == 0) ? sf::Color(22, 13, 16, 215) : sf::Color(16, 10, 13, 215));
+        sCell.setOutlineThickness(0.8f);
+        sCell.setOutlineColor(sf::Color(110, 32, 36, 120));
+        window.draw(sCell);
+        drawFittedText(window, row.stepLabel, tblX + stepColW / 2.0f, ry + rowH / 2.0f, stepColW - 6.0f, 13, sf::Color(235, 210, 145));
+
+        for (int v = 0; v < V; v++)
+        {
+            float cx = tblX + stepColW + (float)v * colW;
+            bool chg = (row.changed != nullptr && v < row.vertexCount) ? row.changed[v] : false;
+
+            sf::RectangleShape cell(sf::Vector2f(colW, rowH));
+            cell.setPosition(cx, ry);
+            if (chg)
+            {
+                cell.setFillColor(sf::Color(36, 98, 48, 235));
+                cell.setOutlineThickness(2.0f);
+                cell.setOutlineColor(sf::Color(255, 216, 86));
+            }
+            else
+            {
+                cell.setFillColor((r % 2 == 0) ? sf::Color(20, 12, 15, 200) : sf::Color(15, 9, 12, 200));
+                cell.setOutlineThickness(0.8f);
+                cell.setOutlineColor(sf::Color(95, 28, 32, 110));
+            }
+            window.draw(cell);
+
+            int dVal = (row.dist != nullptr && v < row.vertexCount) ? row.dist[v] : INF;
+            int pVal = (row.previous != nullptr && v < row.vertexCount) ? row.previous[v] : -1;
+            string cellStr = (dVal == INF)
+                ? "INF"
+                : ((chg ? "*" : "") + to_string(dVal) + " (" + (pVal < 0 ? "-" : to_string(pVal)) + ")");
+
+            sf::Color txtCol = chg ? sf::Color(255, 248, 175) : ((dVal == INF) ? sf::Color(135, 132, 138) : sf::Color(235, 230, 224));
+            drawFittedText(window, cellStr, cx + colW / 2.0f, ry + rowH / 2.0f, colW - 6.0f, 13, txtCol);
+        }
+    }
+
+    // Bottom plain-language explanation / feedback box
+    sf::RectangleShape msgBox(sf::Vector2f(innerW, msgH));
+    msgBox.setPosition(rightFullX + pad, msgY);
+    if (feedbackState2 == FEEDBACK_WRONG)
+    {
+        msgBox.setFillColor(sf::Color(102, 16, 20, 225));
+        msgBox.setOutlineThickness(1.8f);
+        msgBox.setOutlineColor(sf::Color(255, 92, 92));
+    }
+    else if (feedbackState2 == FEEDBACK_CORRECT)
+    {
+        msgBox.setFillColor(sf::Color(18, 66, 36, 225));
+        msgBox.setOutlineThickness(1.8f);
+        msgBox.setOutlineColor(sf::Color(92, 235, 132));
+    }
+    else
+    {
+        msgBox.setFillColor(sf::Color(20, 12, 15, 225));
+        msgBox.setOutlineThickness(1.4f);
+        msgBox.setOutlineColor(sf::Color(190, 42, 38, 180));
+    }
+    window.draw(msgBox);
+
+    float dummyY = 0.0f;
+    drawWrappedText(window, logic21->getLastMessage(), rightFullX + pad + 10.0f, msgY + 8.0f,
+        innerW - 20.0f, 16, sf::Color(248, 244, 238), dummyY);
+}
+
+void LevelScreen::drawStatePanel22(sf::RenderWindow& window) const
+{
+    sf::RectangleShape panel(sf::Vector2f(rightFullW, rightFullH));
+    panel.setPosition(rightFullX, rightFullY);
+    panel.setFillColor(sf::Color(10, 6, 8, 152));
+    panel.setOutlineThickness(1.8f);
+    panel.setOutlineColor(sf::Color(200, 26, 24, 195));
+    window.draw(panel);
+
+    if (logic22 == nullptr || logic22->getCurrentGraph() == nullptr)
+    {
+        return;
+    }
+
+    Graph* graph = logic22->getCurrentGraph();
+    int V = graph->getVertexCount();
+    float pad = 14.0f;
+    float innerW = rightFullW - 2.0f * pad;
+
+    // Top round + pass line
+    string roundStr = (logic22->getRound() == 0) ? "ROUND A OF 2  (NEGATIVE REBATE)" : "ROUND B OF 2  (TOLL TRAP)";
+    string passStr = logic22->isFinalCheckPass()
+        ? "FINAL CHECK PASS (PASS " + to_string(logic22->getPassNumber()) + " OF " + to_string(logic22->getTotalPasses()) + ")"
+        : ("PASS " + to_string(logic22->getPassNumber()) + " OF " + to_string(logic22->getTotalPasses()));
+
+    sf::Text hdr;
+    hdr.setFont(font);
+    hdr.setString(roundStr + "   |   " + passStr);
+    hdr.setCharacterSize(19);
+    hdr.setLetterSpacing(2.0f);
+    hdr.setFillColor(sf::Color(226, 30, 24));
+    hdr.setPosition(rightFullX + pad, rightFullY + 8.0f);
+    window.draw(hdr);
+
+    // Current prompt + decision buttons
+    int stg = logic22->getStage();
+    string promptStr = "";
+    if (stg == STAGE_PASSES)
+    {
+        int eIdx = logic22->getEdgeIndex();
+        Edge ce = graph->getEdge(eIdx);
+        int du = logic22->getDist(ce.from);
+        int dv = logic22->getDist(ce.to);
+        string duStr = (du == INF) ? "INF" : to_string(du);
+        string dvStr = (dv == INF) ? "INF" : to_string(dv);
+        promptStr = "STREET e" + to_string(eIdx) + ": " + graph->getVertex(ce.from).label + " (" + duStr +
+            ") -> " + graph->getVertex(ce.to).label + " (" + dvStr + ")  |  COST = " + to_string(ce.weight);
+    }
+    else
+    {
+        promptStr = "Can any street still be relaxed? Is there a reachable negative cycle?";
+    }
+
+    float dummyTop = 0.0f;
+    drawWrappedText(window, promptStr, rightFullX + pad, rightFullY + 38.0f, innerW, 17, sf::Color(255, 228, 130), dummyTop);
+
+    if (stg == STAGE_PASSES)
+    {
+        sf::RectangleShape rBtn = relaxButton22;
+        sf::Text rTxt = relaxButtonText22;
+        rBtn.setFillColor(relaxHovered22 ? sf::Color(32, 138, 68, 245) : sf::Color(20, 92, 46, 232));
+        rBtn.setOutlineThickness(relaxHovered22 ? 2.4f : 1.6f);
+        rBtn.setOutlineColor(relaxHovered22 ? sf::Color(255, 215, 80) : sf::Color(92, 235, 132));
+        rTxt.setFillColor(sf::Color(250, 246, 240));
+        window.draw(rBtn);
+        window.draw(rTxt);
+
+        sf::RectangleShape sBtn = skipButton22;
+        sf::Text sTxt = skipButtonText22;
+        sBtn.setFillColor(skipHovered22 ? sf::Color(110, 114, 124, 245) : sf::Color(62, 66, 74, 232));
+        sBtn.setOutlineThickness(skipHovered22 ? 2.4f : 1.6f);
+        sBtn.setOutlineColor(skipHovered22 ? sf::Color(255, 215, 80) : sf::Color(175, 180, 188));
+        sTxt.setFillColor(sf::Color(250, 246, 240));
+        window.draw(sBtn);
+        window.draw(sTxt);
+    }
+    else
+    {
+        sf::RectangleShape yBtn = yesButton22;
+        sf::Text yTxt = yesButtonText22;
+        yBtn.setFillColor(yesHovered22 ? sf::Color(195, 18, 20, 245) : sf::Color(125, 12, 16, 232));
+        yBtn.setOutlineThickness(yesHovered22 ? 2.4f : 1.6f);
+        yBtn.setOutlineColor(yesHovered22 ? sf::Color(255, 215, 80) : sf::Color(235, 48, 42));
+        yTxt.setFillColor(sf::Color(250, 246, 240));
+        window.draw(yBtn);
+        window.draw(yTxt);
+
+        sf::RectangleShape nBtn = noButton22;
+        sf::Text nTxt = noButtonText22;
+        nBtn.setFillColor(noHovered22 ? sf::Color(32, 138, 68, 245) : sf::Color(20, 92, 46, 232));
+        nBtn.setOutlineThickness(noHovered22 ? 2.4f : 1.6f);
+        nBtn.setOutlineColor(noHovered22 ? sf::Color(255, 215, 80) : sf::Color(92, 235, 132));
+        nTxt.setFillColor(sf::Color(250, 246, 240));
+        window.draw(nBtn);
+        window.draw(nTxt);
+    }
+
+    // Reserve bottom area for plain-language message box
+    float msgH = 72.0f;
+    float msgY = rightFullY + rightFullH - pad - msgH;
+
+    // Slide-style table
+    float tblX = rightFullX + pad;
+    float tblY = rightFullY + 130.0f;
+    float tblW = innerW;
+    float tblH = (msgY - 10.0f) - tblY;
+
+    float stepColW = tblW * 0.18f;
+    float colW = (tblW - stepColW) / (float)V;
+
+    int totalRows = logic22->getHistoryCount();
+    int maxVisibleRows = 9;
+    int startRow = (totalRows > maxVisibleRows) ? (totalRows - maxVisibleRows) : 0;
+    int visRows = totalRows - startRow;
+    float rowH = tblH / (float)(1 + maxVisibleRows);
+    if (rowH > 32.0f) rowH = 32.0f;
+
+    // Header row
+    sf::RectangleShape sHdr(sf::Vector2f(stepColW, rowH));
+    sHdr.setPosition(tblX, tblY);
+    sHdr.setFillColor(sf::Color(42, 14, 18, 230));
+    sHdr.setOutlineThickness(1.0f);
+    sHdr.setOutlineColor(sf::Color(170, 34, 34, 180));
+    window.draw(sHdr);
+    drawFittedText(window, "PASS / EDGE", tblX + stepColW / 2.0f, tblY + rowH / 2.0f, stepColW - 6.0f, 14, sf::Color(250, 224, 140));
+
+    for (int v = 0; v < V; v++)
+    {
+        float cx = tblX + stepColW + (float)v * colW;
+        sf::RectangleShape cell(sf::Vector2f(colW, rowH));
+        cell.setPosition(cx, tblY);
+        cell.setFillColor(sf::Color(42, 14, 18, 230));
+        cell.setOutlineThickness(1.0f);
+        cell.setOutlineColor(sf::Color(170, 34, 34, 180));
+        window.draw(cell);
+        drawFittedText(window, to_string(v) + " " + graph->getVertex(v).label, cx + colW / 2.0f, tblY + rowH / 2.0f,
+            colW - 6.0f, 14, sf::Color(246, 240, 234));
+    }
+
+    // History rows
+    for (int r = 0; r < visRows; r++)
+    {
+        int histIdx = startRow + r;
+        const BellmanRow& row = logic22->getHistoryRow(histIdx);
+        float ry = tblY + (float)(r + 1) * rowH;
+
+        sf::RectangleShape sCell(sf::Vector2f(stepColW, rowH));
+        sCell.setPosition(tblX, ry);
+        sCell.setFillColor((r % 2 == 0) ? sf::Color(22, 13, 16, 215) : sf::Color(16, 10, 13, 215));
+        sCell.setOutlineThickness(0.8f);
+        sCell.setOutlineColor(sf::Color(110, 32, 36, 120));
+        window.draw(sCell);
+        drawFittedText(window, row.stepLabel, tblX + stepColW / 2.0f, ry + rowH / 2.0f, stepColW - 6.0f, 13, sf::Color(235, 210, 145));
+
+        for (int v = 0; v < V; v++)
+        {
+            float cx = tblX + stepColW + (float)v * colW;
+            bool chg = (row.changed != nullptr && v < row.vertexCount) ? row.changed[v] : false;
+
+            sf::RectangleShape cell(sf::Vector2f(colW, rowH));
+            cell.setPosition(cx, ry);
+            if (chg)
+            {
+                cell.setFillColor(sf::Color(36, 98, 48, 235));
+                cell.setOutlineThickness(2.0f);
+                cell.setOutlineColor(sf::Color(255, 216, 86));
+            }
+            else
+            {
+                cell.setFillColor((r % 2 == 0) ? sf::Color(20, 12, 15, 200) : sf::Color(15, 9, 12, 200));
+                cell.setOutlineThickness(0.8f);
+                cell.setOutlineColor(sf::Color(95, 28, 32, 110));
+            }
+            window.draw(cell);
+
+            int dVal = (row.dist != nullptr && v < row.vertexCount) ? row.dist[v] : INF;
+            int pVal = (row.previous != nullptr && v < row.vertexCount) ? row.previous[v] : -1;
+            string cellStr = (dVal == INF)
+                ? "INF"
+                : ((chg ? "*" : "") + to_string(dVal) + " (" + (pVal < 0 ? "-" : to_string(pVal)) + ")");
+            sf::Color txtCol = chg ? sf::Color(255, 248, 175) : ((dVal == INF) ? sf::Color(135, 132, 138) : sf::Color(235, 230, 224));
+            drawFittedText(window, cellStr, cx + colW / 2.0f, ry + rowH / 2.0f, colW - 6.0f, 14, txtCol);
+        }
+    }
+
+    // Bottom plain-language explanation / feedback box
+    sf::RectangleShape msgBox(sf::Vector2f(innerW, msgH));
+    msgBox.setPosition(rightFullX + pad, msgY);
+    if (feedbackState2 == FEEDBACK_WRONG)
+    {
+        msgBox.setFillColor(sf::Color(102, 16, 20, 225));
+        msgBox.setOutlineThickness(1.8f);
+        msgBox.setOutlineColor(sf::Color(255, 92, 92));
+    }
+    else if (feedbackState2 == FEEDBACK_CORRECT)
+    {
+        msgBox.setFillColor(sf::Color(18, 66, 36, 225));
+        msgBox.setOutlineThickness(1.8f);
+        msgBox.setOutlineColor(sf::Color(92, 235, 132));
+    }
+    else
+    {
+        msgBox.setFillColor(sf::Color(20, 12, 15, 225));
+        msgBox.setOutlineThickness(1.4f);
+        msgBox.setOutlineColor(sf::Color(190, 42, 38, 180));
+    }
+    window.draw(msgBox);
+
+    float dummyY = 0.0f;
+    drawWrappedText(window, logic22->getLastMessage(), rightFullX + pad + 10.0f, msgY + 8.0f,
+        innerW - 20.0f, 16, sf::Color(248, 244, 238), dummyY);
+}
+
 void LevelScreen::drawBottomBar(sf::RenderWindow& window) const
 {
     sf::RectangleShape bar(sf::Vector2f(botBarW, botBarH));
@@ -1764,6 +2956,16 @@ void LevelScreen::drawBottomBar(sf::RenderWindow& window) const
         curHeat = logic12->getHeat();
         maxH = logic12->getMaxHeat();
     }
+    else if (currentLevelKind == LEVEL_DIJKSTRA && logic21 != nullptr)
+    {
+        curHeat = logic21->getHeat();
+        maxH = logic21->getMaxHeat();
+    }
+    else if (currentLevelKind == LEVEL_BELLMAN && logic22 != nullptr)
+    {
+        curHeat = logic22->getHeat();
+        maxH = logic22->getMaxHeat();
+    }
     else if (logic != nullptr)
     {
         curHeat = logic->getHeat();
@@ -1779,7 +2981,7 @@ void LevelScreen::drawBottomBar(sf::RenderWindow& window) const
     if (hSize > 26) hSize = 26;
     heatLbl.setCharacterSize(hSize);
     heatLbl.setLetterSpacing(2.5f);
-    heatLbl.setFillColor((curHeat >= maxH - 1 && curHeat > 0) ? sf::Color(255, 86, 78) : sf::Color(240, 232, 226));
+    heatLbl.setFillColor((curHeat >= maxH - 2 && curHeat > 0) ? sf::Color(255, 86, 78) : sf::Color(240, 232, 226));
     sf::FloatRect hb = heatLbl.getLocalBounds();
     heatLbl.setOrigin(hb.left, hb.top + hb.height / 2.0f);
     heatLbl.setPosition(botBarX + 18.0f, botBarY + botBarH / 2.0f);
@@ -1789,26 +2991,50 @@ void LevelScreen::drawBottomBar(sf::RenderWindow& window) const
     float meterW = botBarW * 0.24f;
     float meterH = botBarH * 0.36f;
     float meterY = botBarY + (botBarH - meterH) / 2.0f;
-    float segGap = 6.0f;
-    float segW = (meterW - segGap * (float)(maxH - 1)) / (float)maxH;
 
-    for (int i = 0; i < maxH; i++)
+    if (maxH <= 10)
     {
-        sf::RectangleShape seg(sf::Vector2f(segW, meterH));
-        seg.setPosition(meterX + (float)i * (segW + segGap), meterY);
-        if (i < curHeat)
+        float segGap = 6.0f;
+        float segW = (meterW - segGap * (float)(maxH - 1)) / (float)maxH;
+        for (int i = 0; i < maxH; i++)
         {
-            seg.setFillColor(sf::Color(226, 30, 24));
-            seg.setOutlineThickness(1.6f);
-            seg.setOutlineColor(sf::Color(255, 130, 110));
+            sf::RectangleShape seg(sf::Vector2f(segW, meterH));
+            seg.setPosition(meterX + (float)i * (segW + segGap), meterY);
+            if (i < curHeat)
+            {
+                seg.setFillColor(sf::Color(226, 30, 24));
+                seg.setOutlineThickness(1.6f);
+                seg.setOutlineColor(sf::Color(255, 130, 110));
+            }
+            else
+            {
+                seg.setFillColor(sf::Color(32, 14, 16, 215));
+                seg.setOutlineThickness(1.2f);
+                seg.setOutlineColor(sf::Color(150, 28, 30, 170));
+            }
+            window.draw(seg);
         }
-        else
+    }
+    else
+    {
+        // Continuous heat bar scaled to maxHeat (e.g., Level 2.1 heat capacity 28)
+        sf::RectangleShape track(sf::Vector2f(meterW, meterH));
+        track.setPosition(meterX, meterY);
+        track.setFillColor(sf::Color(32, 14, 16, 215));
+        track.setOutlineThickness(1.4f);
+        track.setOutlineColor(sf::Color(170, 32, 34, 185));
+        window.draw(track);
+
+        float ratio = (float)curHeat / (float)maxH;
+        if (ratio < 0.0f) ratio = 0.0f;
+        if (ratio > 1.0f) ratio = 1.0f;
+        if (ratio > 0.0f)
         {
-            seg.setFillColor(sf::Color(32, 14, 16, 215));
-            seg.setOutlineThickness(1.2f);
-            seg.setOutlineColor(sf::Color(150, 28, 30, 170));
+            sf::RectangleShape fill(sf::Vector2f(meterW * ratio, meterH));
+            fill.setPosition(meterX, meterY);
+            fill.setFillColor(sf::Color(226, 30, 24));
+            window.draw(fill);
         }
-        window.draw(seg);
     }
 
     // Bottom-right control buttons
@@ -1913,6 +3139,28 @@ void LevelScreen::draw(sf::RenderWindow& window) const
         drawStatePanel12(window);
 
         if (logic12 != nullptr && logic12->getStatus() != STATUS_PLAYING)
+        {
+            resultView.draw(window);
+        }
+    }
+    else if (currentLevelKind == LEVEL_DIJKSTRA)
+    {
+        drawPhaseBanner21(window);
+        graphRenderer.draw(window);
+        drawStatePanel21(window);
+
+        if (logic21 != nullptr && logic21->getStatus() != STATUS_PLAYING)
+        {
+            resultView.draw(window);
+        }
+    }
+    else if (currentLevelKind == LEVEL_BELLMAN)
+    {
+        drawPhaseBanner22(window);
+        graphRenderer.draw(window);
+        drawStatePanel22(window);
+
+        if (logic22 != nullptr && logic22->getStatus() != STATUS_PLAYING)
         {
             resultView.draw(window);
         }

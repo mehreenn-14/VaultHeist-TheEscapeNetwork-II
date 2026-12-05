@@ -3,6 +3,8 @@
 #include "Graph.h"
 using namespace std;
 
+const int INF = 1000000000;
+
 class GraphAlgorithms
 {
 private:
@@ -28,4 +30,12 @@ public:
 
     // Undirected cycle detection in O(V + E). Assumes no parallel edges.
     bool hasCycle(Graph* graph) const;
+
+    // Dijkstra shortest paths in O((V + E) log V) using MinHeap (Shortest_path_Graph slide 14).
+    // Caller allocates dist[V] and previous[V] with new[]. Returns false if any edge has negative weight.
+    bool dijkstra(Graph* graph, int source, int* dist, int* previous) const;
+
+    // Bellman-Ford shortest paths in O(V * E) (Shortest_path_Graph slide 21).
+    // Caller allocates dist[V] and previous[V] with new[]. Returns true if a reachable negative cycle exists.
+    bool bellmanFord(Graph* graph, int source, int* dist, int* previous) const;
 };

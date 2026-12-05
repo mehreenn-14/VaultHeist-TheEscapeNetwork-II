@@ -131,6 +131,74 @@ void Validator::markReachableSkippingEdge(Graph* graph, int start, int skipU, in
     delete[] q;
 }
 
+void Validator::markDirectedReachable(Graph* graph, int start, bool* reachable) const
+{
+    if (graph == nullptr || reachable == nullptr || !graph->hasVertex(start))
+    {
+        return;
+    }
+
+    int V = graph->getVertexCount();
+    int* q = new int[V];
+    int front = 0;
+    int rear = 0;
+
+    reachable[start] = true;
+    q[rear] = start;
+    rear++;
+
+    while (front < rear)
+    {
+        int curr = q[front];
+        front++;
+
+        int outCount = graph->getOutCount(curr);
+        for (int i = 0; i < outCount; i++)
+        {
+            int nb = graph->getOutNeighbour(curr, i);
+            if (graph->hasVertex(nb) && !reachable[nb])
+            {
+                reachable[nb] = true;
+                q[rear] = nb;
+                rear++;
+            }
+        }
+    }
+
+    delete[] q;
+}
+
+bool Validator::findMinOutEdgeWeight(Graph* graph, int u, int v, int& outWeight) const
+{
+    if (graph == nullptr || !graph->hasVertex(u) || !graph->hasVertex(v))
+    {
+        return false;
+    }
+
+    bool found = false;
+    int bestW = INF;
+    int outCount = graph->getOutCount(u);
+    for (int i = 0; i < outCount; i++)
+    {
+        if (graph->getOutNeighbour(u, i) == v)
+        {
+            int eIdx = graph->getOutEdgeIndex(u, i);
+            int w = graph->getEdge(eIdx).weight;
+            if (!found || w < bestW)
+            {
+                bestW = w;
+                found = true;
+            }
+        }
+    }
+
+    if (found)
+    {
+        outWeight = bestW;
+    }
+    return found;
+}
+
 int Validator::matrixEntryFromAdjList(Graph* graph, int row, int col) const
 {
     if (graph == nullptr || !graph->hasVertex(row) || !graph->hasVertex(col))
@@ -588,6 +656,266 @@ bool Validator::isEdgeOnCycle(Graph* graph, int edgeIndex) const
     return onCycle;
 }
 
+bool Validator::validateDijkstraResult(Graph* graph, int source, const int* dist, const int* previous) const
+{
+    if (graph == nullptr || dist == nullptr || previous == nullptr || !graph->hasVertex(source))
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    // Dijkstra requires all street costs to be non-negative
+    for (int i = 0; i < E; i++)
+    {
+        if (graph->getEdge(i).weight < 0)
+        {
+            return false;
+        }
+    }
+
+    if (dist[source] != 0 || previous[source] != -1)
+    {
+        return false;
+    }
+
+    // Independent directed reachability check from source
+    bool* reachable = new bool[V];
+    for (int i = 0; i < V; i++)
+    {
+        reachable[i] = false;
+    }
+    markDirectedReachable(graph, source, reachable);
+
+    bool valid = true;
+
+    // Every vertex with a previous p must satisfy dist[v] == dist[p] + cost(p, v)
+    for (int v = 0; v < V && valid; v++)
+    {
+        if (!reachable[v])
+        {
+            if (dist[v] != INF || previous[v] != -1)
+            {
+                valid = false;
+            }
+            continue;
+        }
+
+        if (dist[v] == INF)
+        {
+            valid = false;
+            break;
+        }
+
+        if (v != source)
+        {
+            int p = previous[v];
+            if (!graph->hasVertex(p) || dist[p] == INF)
+            {
+                valid = false;
+                break;
+            }
+
+            bool matchedEdge = false;
+            int outCount = graph->getOutCount(p);
+            for (int k = 0; k < outCount; k++)
+            {
+                if (graph->getOutNeighbour(p, k) == v)
+                {
+                    int eIdx = graph->getOutEdgeIndex(p, k);
+                    int w = graph->getEdge(eIdx).weight;
+                    if (dist[v] == dist[p] + w)
+                    {
+                        matchedEdge = true;
+                        break;
+                    }
+                }
+            }
+            if (!matchedEdge)
+            {
+                valid = false;
+                break;
+            }
+        }
+    }
+
+    // Optimality condition: for every street (u -> v, w) with dist[u] != INF, dist[v] <= dist[u] + w
+    for (int i = 0; i < E && valid; i++)
+    {
+        Edge e = graph->getEdge(i);
+        if (dist[e.from] != INF && dist[e.to] > dist[e.from] + e.weight)
+        {
+            valid = false;
+            break;
+        }
+        if (!e.directed && dist[e.to] != INF && dist[e.from] > dist[e.to] + e.weight)
+        {
+            valid = false;
+            break;
+        }
+    }
+
+    delete[] reachable;
+    return valid;
+}
+
+bool Validator::validateRoute(Graph* graph, int source, const int* route, int routeLength, int routeCost,
+    int target, const int* dist) const
+{
+    if (graph == nullptr || route == nullptr || routeLength <= 0 || !graph->hasVertex(source))
+    {
+        return false;
+    }
+
+    if (route[0] != source)
+    {
+        return false;
+    }
+
+    int sum = 0;
+    for (int i = 0; i < routeLength - 1; i++)
+    {
+        int u = route[i];
+        int v = route[i + 1];
+        int w = 0;
+        if (!findMinOutEdgeWeight(graph, u, v, w))
+        {
+            return false;
+        }
+        sum += w;
+    }
+
+    if (sum != routeCost)
+    {
+        return false;
+    }
+
+    if (target >= 0 && graph->hasVertex(target) && route[routeLength - 1] == target && dist != nullptr)
+    {
+        if (dist[target] == INF || routeCost < dist[target])
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool Validator::validateBellmanFordResult(Graph* graph, int source, const int* dist, bool negativeCycleFlag) const
+{
+    if (graph == nullptr || dist == nullptr || !graph->hasVertex(source))
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    if (negativeCycleFlag)
+    {
+        // At least one reachable street must still be relaxable after V - 1 passes
+        for (int i = 0; i < E; i++)
+        {
+            Edge e = graph->getEdge(i);
+            if (dist[e.from] != INF && dist[e.from] + e.weight < dist[e.to])
+            {
+                return true;
+            }
+            if (!e.directed && dist[e.to] != INF && dist[e.to] + e.weight < dist[e.from])
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    if (dist[source] != 0)
+    {
+        return false;
+    }
+
+    bool* reachable = new bool[V];
+    for (int i = 0; i < V; i++)
+    {
+        reachable[i] = false;
+    }
+    markDirectedReachable(graph, source, reachable);
+
+    bool valid = true;
+    for (int v = 0; v < V; v++)
+    {
+        if (reachable[v] && dist[v] == INF)
+        {
+            valid = false;
+            break;
+        }
+        if (!reachable[v] && dist[v] != INF)
+        {
+            valid = false;
+            break;
+        }
+    }
+
+    // No street can be relaxed when there is no reachable negative cycle
+    for (int i = 0; i < E && valid; i++)
+    {
+        Edge e = graph->getEdge(i);
+        if (dist[e.from] != INF && dist[e.to] > dist[e.from] + e.weight)
+        {
+            valid = false;
+            break;
+        }
+        if (!e.directed && dist[e.to] != INF && dist[e.from] > dist[e.to] + e.weight)
+        {
+            valid = false;
+            break;
+        }
+    }
+
+    delete[] reachable;
+    return valid;
+}
+
+bool Validator::hasNoDeadEnds(Graph* graph, int source, int target) const
+{
+    if (graph == nullptr || !graph->hasVertex(source) || !graph->hasVertex(target))
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    bool* fromSource = new bool[V];
+    for (int i = 0; i < V; i++)
+    {
+        fromSource[i] = false;
+    }
+    markDirectedReachable(graph, source, fromSource);
+
+    bool ok = fromSource[target];
+    bool* fromV = new bool[V];
+    for (int v = 0; v < V && ok; v++)
+    {
+        if (!fromSource[v])
+        {
+            continue;
+        }
+        for (int j = 0; j < V; j++)
+        {
+            fromV[j] = false;
+        }
+        markDirectedReachable(graph, v, fromV);
+        if (!fromV[target])
+        {
+            ok = false;
+        }
+    }
+
+    delete[] fromSource;
+    delete[] fromV;
+    return ok;
+}
+
 bool Validator::validateLevel(LevelData* levelData) const
 {
     string reason = "";
@@ -772,6 +1100,159 @@ bool Validator::validateLevel(LevelData* levelData, string& errorReason) const
             return false;
         }
 
+        return true;
+    }
+
+    if (levelData->getLevelKind() == LEVEL_DIJKSTRA)
+    {
+        int V = graph->getVertexCount();
+        int E = graph->getEdgeCount();
+        int src = levelData->getSource();
+        int tgt = levelData->getTarget();
+
+        if (!graph->hasVertex(src) || !graph->hasVertex(tgt))
+        {
+            errorReason = "Source or target vertex is out of range.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        for (int i = 0; i < E; i++)
+        {
+            if (graph->getEdge(i).weight < 0)
+            {
+                errorReason = "Dijkstra level contains a negative street cost.";
+                cout << "Validation failed: " << errorReason << endl;
+                return false;
+            }
+        }
+
+        if (!hasNoDeadEnds(graph, src, tgt))
+        {
+            errorReason = "Dijkstra level graph contains a dead-end district that cannot reach the target.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        GraphAlgorithms algos;
+        int* dist = new int[V];
+        int* previous = new int[V];
+        bool ranOk = algos.dijkstra(graph, src, dist, previous);
+
+        bool ok = true;
+        if (!ranOk || !validateDijkstraResult(graph, src, dist, previous))
+        {
+            errorReason = "Computed Dijkstra distances failed invariant validation.";
+            ok = false;
+        }
+
+        const int* expDist = levelData->getExpectedDist();
+        int expDistCount = levelData->getExpectedDistCount();
+        if (ok && (expDist == nullptr || expDistCount != V))
+        {
+            errorReason = "Expected distance array length does not match vertex count.";
+            ok = false;
+        }
+
+        for (int v = 0; v < V && ok; v++)
+        {
+            int expectedVal = (expDist[v] == -1) ? INF : expDist[v];
+            if (dist[v] != expectedVal)
+            {
+                errorReason = "Expected dist[" + to_string(v) + "] in JSON does not match computed Dijkstra distance.";
+                ok = false;
+            }
+        }
+
+        int expOptCost = levelData->getExpectedOptimalCost();
+        if (ok && (dist[tgt] == INF || dist[tgt] != expOptCost))
+        {
+            errorReason = "Expected optimal cost in JSON does not match computed shortest path cost.";
+            ok = false;
+        }
+
+        const int* expPath = levelData->getExpectedOptimalPath();
+        int expPathLen = levelData->getExpectedOptimalPathCount();
+        if (ok)
+        {
+            if (expPath == nullptr || expPathLen <= 0 || expPath[expPathLen - 1] != tgt ||
+                !validateRoute(graph, src, expPath, expPathLen, expOptCost, tgt, dist))
+            {
+                errorReason = "Expected optimal path in JSON is not a valid minimum-cost route to target.";
+                ok = false;
+            }
+        }
+
+        delete[] dist;
+        delete[] previous;
+
+        if (!ok)
+        {
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        return true;
+    }
+
+    if (levelData->getLevelKind() == LEVEL_BELLMAN)
+    {
+        int V = graph->getVertexCount();
+        int src = levelData->getSource();
+        if (!graph->hasVertex(src))
+        {
+            errorReason = "Bellman-Ford source vertex is out of range.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        GraphAlgorithms algos;
+        int* dist = new int[V];
+        int* previous = new int[V];
+        bool actualNegCycle = algos.bellmanFord(graph, src, dist, previous);
+
+        bool ok = true;
+        if (!validateBellmanFordResult(graph, src, dist, actualNegCycle))
+        {
+            errorReason = "Computed Bellman-Ford result failed invariant validation.";
+            ok = false;
+        }
+        else if (actualNegCycle != levelData->getExpectedNegativeCycle())
+        {
+            errorReason = "Expected negative-cycle flag in JSON does not match Bellman-Ford result.";
+            ok = false;
+        }
+        else if (!actualNegCycle)
+        {
+            const int* expDist = levelData->getExpectedDist();
+            int expDistCount = levelData->getExpectedDistCount();
+            if (expDist == nullptr || expDistCount != V)
+            {
+                errorReason = "Expected distance array missing or wrong length for Bellman-Ford level.";
+                ok = false;
+            }
+            else
+            {
+                for (int v = 0; v < V; v++)
+                {
+                    int expectedVal = (expDist[v] == -1) ? INF : expDist[v];
+                    if (dist[v] != expectedVal)
+                    {
+                        errorReason = "Expected dist[" + to_string(v) + "] in JSON does not match Bellman-Ford distance.";
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+        }
+
+        delete[] dist;
+        delete[] previous;
+
+        if (!ok)
+        {
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
         return true;
     }
 

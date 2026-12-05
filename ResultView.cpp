@@ -515,6 +515,258 @@ void ResultView::populate(const Level1_2* logic12)
     layoutButtons();
 }
 
+void ResultView::populate(const Level2_1* logic21)
+{
+    delete[] questionLines;
+    questionLines = nullptr;
+    delete[] refLines;
+    refLines = nullptr;
+    delete[] expLines;
+    expLines = nullptr;
+    lineCount = 0;
+    hoveredButton = -1;
+
+    if (logic21 == nullptr || logic21->getData() == nullptr || logic21->getData()->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    LevelData* data = logic21->getData();
+    Graph* graph = data->getGraph();
+    int V = graph->getVertexCount();
+    int src = logic21->getSource();
+    int tgt = logic21->getTarget();
+
+    won = (logic21->getStatus() == STATUS_WON);
+    stars = logic21->getStars();
+    mistakes = logic21->getMistakes();
+    heat = logic21->getHeat();
+    maxHeat = logic21->getMaxHeat();
+    levelTitle = "LEVEL " + data->getId() + " - " + data->getTitle();
+
+    Validator validator;
+    GraphAlgorithms algos;
+
+    int* refDist = new int[V];
+    int* refPrev = new int[V];
+    bool ranRef = algos.dijkstra(graph, src, refDist, refPrev);
+
+    bool distValid = false;
+    if (logic21->getPhase() == PHASE_ROUTE || won)
+    {
+        distValid = validator.validateDijkstraResult(graph, src, logic21->getDistArray(), logic21->getPreviousArray());
+    }
+    else if (ranRef)
+    {
+        distValid = validator.validateDijkstraResult(graph, src, refDist, refPrev);
+    }
+
+    bool routeValid = false;
+    if (logic21->getRouteLength() > 0 && ranRef)
+    {
+        routeValid = validator.validateRoute(graph, src, logic21->getPlayerRoute(),
+            logic21->getRouteLength(), logic21->getRouteCost(), tgt, refDist);
+    }
+
+    // Build readable route strings
+    string playerRouteStr = "";
+    const int* pRoute = logic21->getPlayerRoute();
+    int pLen = logic21->getRouteLength();
+    for (int i = 0; i < pLen; i++)
+    {
+        if (i > 0) playerRouteStr += " -> ";
+        playerRouteStr += graph->getVertex(pRoute[i]).label + " (" + to_string(pRoute[i]) + ")";
+    }
+
+    string optRouteStr = "";
+    const int* optPath = data->getExpectedOptimalPath();
+    int optLen = data->getExpectedOptimalPathCount();
+    for (int i = 0; i < optLen; i++)
+    {
+        if (i > 0) optRouteStr += " -> ";
+        optRouteStr += graph->getVertex(optPath[i]).label + " (" + to_string(optPath[i]) + ")";
+    }
+
+    // Build final Dijkstra distance table split cleanly into two lines
+    const int* showDist = (logic21->getPhase() == PHASE_ROUTE || won) ? logic21->getDistArray() : refDist;
+    const int* showPrev = (logic21->getPhase() == PHASE_ROUTE || won) ? logic21->getPreviousArray() : refPrev;
+    int half = (V + 1) / 2;
+    string tablePart1 = "";
+    string tablePart2 = "";
+
+    for (int v = 0; v < V; v++)
+    {
+        string entry = to_string(v) + " " + graph->getVertex(v).label + ": ";
+        if (showDist[v] == INF)
+        {
+            entry += "INF (-)";
+        }
+        else
+        {
+            entry += to_string(showDist[v]) + " (from " + (showPrev[v] < 0 ? "-" : to_string(showPrev[v])) + ")";
+        }
+
+        if (v < half)
+        {
+            if (tablePart1 != "") tablePart1 += "  |  ";
+            tablePart1 += entry;
+        }
+        else
+        {
+            if (tablePart2 != "") tablePart2 += "  |  ";
+            tablePart2 += entry;
+        }
+    }
+
+    int optCost = logic21->getOptimalCost();
+    int rCost = logic21->getRouteCost();
+
+    lineCount = 4;
+    questionLines = new string[lineCount];
+    refLines = new string[lineCount];
+    expLines = new string[lineCount];
+
+    questionLines[0] = "Escape Route Cost vs Optimal Shortest Path:";
+    refLines[0] = "Your route cost: " + to_string(rCost) + "   |   Optimal cost: " + to_string(optCost) +
+        "   |   Heat used: " + to_string(heat) + " / " + to_string(maxHeat);
+    expLines[0] = logic21->wasHelpUsed()
+        ? "RUN was used during Dijkstra, so the best rating for this attempt is capped at 1 star."
+        : "3 stars: cost " + to_string(optCost) + " & 0 mistakes   |   2 stars: cost <= " + to_string((optCost * 5) / 4) + " & <= 1 mistake.";
+
+    questionLines[1] = "Escape Route Taken (" + graph->getVertex(src).label + " to " + graph->getVertex(tgt).label + "):";
+    refLines[1] = "Your route: " + playerRouteStr;
+    expLines[1] = "Optimal route: " + optRouteStr;
+
+    questionLines[2] = "Final Dijkstra Distance Table (dist and From vertex):";
+    refLines[2] = tablePart1;
+    expLines[2] = tablePart2;
+
+    questionLines[3] = "Execution Evidence Validation:";
+    refLines[3] = "Validation: distances " + string(distValid ? "valid" : "INVALID") +
+        " / route " + string(routeValid ? "valid" : "INVALID");
+    expLines[3] = won
+        ? "Dijkstra distances and the driven route both passed independent validation checks."
+        : "Heat budget was exhausted before escaping to Airfield. Press RETRY to try again.";
+
+    delete[] refDist;
+    delete[] refPrev;
+
+    layoutButtons();
+}
+
+void ResultView::populate(const Level2_2* logic22)
+{
+    delete[] questionLines;
+    questionLines = nullptr;
+    delete[] refLines;
+    refLines = nullptr;
+    delete[] expLines;
+    expLines = nullptr;
+    lineCount = 0;
+    hoveredButton = -1;
+
+    if (logic22 == nullptr || logic22->getRoundAData() == nullptr || logic22->getRoundAData()->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    LevelData* dataA = logic22->getRoundAData();
+    LevelData* dataB = logic22->getRoundBData();
+    Graph* graphA = dataA->getGraph();
+    int vA = graphA->getVertexCount();
+
+    won = (logic22->getStatus() == STATUS_WON);
+    stars = logic22->getStars();
+    mistakes = logic22->getMistakes();
+    heat = logic22->getHeat();
+    maxHeat = logic22->getMaxHeat();
+    levelTitle = "LEVEL " + dataA->getId() + " - " + dataA->getTitle();
+
+    GraphAlgorithms algos;
+    Validator validator;
+
+    int* refDistA = new int[vA];
+    int* refPrevA = new int[vA];
+    bool refNegA = algos.bellmanFord(graphA, dataA->getSource(), refDistA, refPrevA);
+    bool roundAValid = false;
+    if (logic22->isRoundACompleted() && logic22->getRoundAFinalDist() != nullptr)
+    {
+        roundAValid = validator.validateBellmanFordResult(graphA, dataA->getSource(), logic22->getRoundAFinalDist(), refNegA);
+    }
+    else
+    {
+        roundAValid = validator.validateBellmanFordResult(graphA, dataA->getSource(), refDistA, refNegA);
+    }
+
+    bool roundBValid = false;
+    bool refNegB = true;
+    if (dataB != nullptr && dataB->getGraph() != nullptr)
+    {
+        Graph* graphB = dataB->getGraph();
+        int vB = graphB->getVertexCount();
+        int* refDistB = new int[vB];
+        int* refPrevB = new int[vB];
+        refNegB = algos.bellmanFord(graphB, dataB->getSource(), refDistB, refPrevB);
+        roundBValid = validator.validateBellmanFordResult(graphB, dataB->getSource(), refDistB, refNegB);
+        delete[] refDistB;
+        delete[] refPrevB;
+    }
+
+    // Build final distance table string for Round A
+    const int* showDistA = (logic22->isRoundACompleted() && logic22->getRoundAFinalDist() != nullptr)
+        ? logic22->getRoundAFinalDist() : refDistA;
+    const int* showPrevA = (logic22->isRoundACompleted() && logic22->getRoundAFinalPrev() != nullptr)
+        ? logic22->getRoundAFinalPrev() : refPrevA;
+
+    string distAStr = "";
+    for (int v = 0; v < vA; v++)
+    {
+        if (v > 0) distAStr += "   |   ";
+        distAStr += to_string(v) + " " + graphA->getVertex(v).label + ": ";
+        if (showDistA[v] == INF)
+        {
+            distAStr += "INF (-)";
+        }
+        else
+        {
+            distAStr += to_string(showDistA[v]) + " (from " + (showPrevA[v] < 0 ? "-" : to_string(showPrevA[v])) + ")";
+        }
+    }
+
+    lineCount = 4;
+    questionLines = new string[lineCount];
+    refLines = new string[lineCount];
+    expLines = new string[lineCount];
+
+    questionLines[0] = "Bellman-Ford Mission Summary (Two Rounds):";
+    refLines[0] = "Mistakes: " + to_string(mistakes) + "   |   Heat: " + to_string(heat) + " / " + to_string(maxHeat) +
+        "   |   Stars: " + to_string(stars) + " / 3";
+    expLines[0] = logic22->wasHelpUsed()
+        ? "RUN was used, so the best rating for this attempt is capped at 1 star."
+        : "Heat is charged only from mistakes (fixed penalty per wrong RELAX/SKIP or YES/NO).";
+
+    questionLines[1] = "Round A Final Distance Table (Negative Rebate, No Cycle):";
+    refLines[1] = distAStr;
+    expLines[1] = "Harbour -> Market (-2 rebate) improves Market from 5 to 2; pass 2 then relaxes Market -> Rail Yard to 5.";
+
+    questionLines[2] = "Round Verdicts:";
+    refLines[2] = "Round A: " + string(refNegA ? "negative cycle found" : "no negative cycle") +
+        "   |   Round B: " + string(refNegB ? "negative cycle found" : "no negative cycle");
+    expLines[2] = "In Round B, Harbour -> Market -> Rail Yard -> Harbour totals 2 - 4 + 1 = -1, so pass 4 still relaxes.";
+
+    questionLines[3] = "Execution Evidence Validation:";
+    refLines[3] = "Validation: Round A " + string(roundAValid ? "valid" : "INVALID") +
+        " / Round B " + string(roundBValid ? "valid" : "INVALID");
+    expLines[3] = won
+        ? "Both rounds were verified independently from the graphs using Bellman-Ford optimality checks."
+        : "Heat budget was exhausted before completing both rounds. Press RETRY to try again.";
+
+    delete[] refDistA;
+    delete[] refPrevA;
+
+    layoutButtons();
+}
+
 int ResultView::handleEvent(const sf::Event& event, const sf::RenderWindow& window)
 {
     if (buttons == nullptr)

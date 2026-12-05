@@ -1,4 +1,6 @@
 #include "GraphAlgorithms.h"
+#include "MinHeap.h"
+#include <iostream>
 using namespace std;
 
 // BFS based on lab task1.cpp. Time complexity: O(V + E) using adjacency lists.
@@ -217,4 +219,160 @@ bool GraphAlgorithms::hasCycle(Graph* graph) const
 
     delete[] visited;
     return foundCycle;
+}
+
+// Dijkstra's algorithm based on Shortest_path_Graph slide 14.
+// Using MinHeap with lazy outdated-entry skipping gives O((V + E) log V) time (manual Section 5).
+bool GraphAlgorithms::dijkstra(Graph* graph, int source, int* dist, int* previous) const
+{
+    if (graph == nullptr || dist == nullptr || previous == nullptr || !graph->hasVertex(source))
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    // Reject any graph containing a negative street cost before running Dijkstra
+    for (int i = 0; i < E; i++)
+    {
+        if (graph->getEdge(i).weight < 0)
+        {
+            cout << "Dijkstra error: negative street cost is not allowed." << endl;
+            return false;
+        }
+    }
+
+    bool* settled = new bool[V];
+
+    // Slide 14 lines 2-4: initialize all distances to infinity and previous to undefined (-1)
+    for (int v = 0; v < V; v++)
+    {
+        dist[v] = INF;
+        previous[v] = -1;
+        settled[v] = false;
+    }
+
+    // Slide 14 line 5: distance from source to itself is 0
+    dist[source] = 0;
+
+    // Slide 14 line 6: place source into MinHeap priority queue Q with distance 0
+    MinHeap pq;
+    pq.push(source, 0);
+
+    // Slide 14 line 7: repeat while Q is not empty
+    while (!pq.isEmpty())
+    {
+        // Slide 14 lines 8-9: extract node u in Q with smallest dist[] and remove it from Q
+        int u = -1;
+        int uDist = INF;
+        pq.popMin(u, uDist);
+
+        // Skip outdated heap entries for vertices already settled
+        if (settled[u])
+        {
+            continue;
+        }
+        settled[u] = true;
+
+        // Slide 14 line 10: inspect each outgoing neighbor v of u
+        int outCount = graph->getOutCount(u);
+        for (int i = 0; i < outCount; i++)
+        {
+            int v = graph->getOutNeighbour(u, i);
+            int edgeIdx = graph->getOutEdgeIndex(u, i);
+            int w = graph->getEdge(edgeIdx).weight;
+
+            // Slide 14 line 11: compute candidate distance alt = dist[u] + dist_between(u, v)
+            int alt = dist[u] + w;
+
+            // Slide 14 lines 12-14: relax (u, v) if alt improves dist[v]
+            if (alt < dist[v])
+            {
+                dist[v] = alt;
+                previous[v] = u;
+                pq.push(v, dist[v]);
+            }
+        }
+    }
+
+    delete[] settled;
+    return true;
+}
+
+// Bellman-Ford algorithm based on Shortest_path_Graph slide 21.
+// Runs exactly V - 1 passes over the edge array in order, plus 1 negative-cycle check pass. Time: O(V * E).
+bool GraphAlgorithms::bellmanFord(Graph* graph, int source, int* dist, int* previous) const
+{
+    if (graph == nullptr || dist == nullptr || previous == nullptr || !graph->hasVertex(source))
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    // Slide 21 line 1: initialize all distances to infinity and previous to undefined (-1)
+    for (int v = 0; v < V; v++)
+    {
+        dist[v] = INF;
+        previous[v] = -1;
+    }
+
+    // Slide 21 line 2: set source distance to 0
+    dist[source] = 0;
+
+    // Slide 21 lines 3-5: relax every edge in edge-list order for exactly V - 1 passes (no early exit)
+    for (int i = 1; i <= V - 1; i++)
+    {
+        for (int eIdx = 0; eIdx < E; eIdx++)
+        {
+            Edge e = graph->getEdge(eIdx);
+            int u = e.from;
+            int v = e.to;
+            int w = e.weight;
+
+            // Skip unreachable u so INF + w cannot overflow or relax unreachable components
+            if (dist[u] != INF)
+            {
+                int alt = dist[u] + w;
+                if (alt < dist[v])
+                {
+                    dist[v] = alt;
+                    previous[v] = u;
+                }
+            }
+
+            // If undirected, also check the reverse direction (v -> u)
+            if (!e.directed && dist[v] != INF)
+            {
+                int alt = dist[v] + w;
+                if (alt < dist[u])
+                {
+                    dist[u] = alt;
+                    previous[u] = v;
+                }
+            }
+        }
+    }
+
+    // Slide 21 lines 6-7: Negative Cycle Step (check if any reachable edge can still relax)
+    for (int eIdx = 0; eIdx < E; eIdx++)
+    {
+        Edge e = graph->getEdge(eIdx);
+        int u = e.from;
+        int v = e.to;
+        int w = e.weight;
+
+        if (dist[u] != INF && dist[u] + w < dist[v])
+        {
+            return true;
+        }
+        if (!e.directed && dist[v] != INF && dist[v] + w < dist[u])
+        {
+            return true;
+        }
+    }
+
+    return false;
 }

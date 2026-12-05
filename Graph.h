@@ -63,6 +63,7 @@ private:
     Vertex* vertices;
     Edge* edges;
     int** adjList;
+    int** adjEdge;
     int** matrix;
     int* adjCount;
     int* adjCapacity;
@@ -96,7 +97,7 @@ public:
 
     void addVertex(int newId, string newLabel, float newX, float newY);
     void addEdge(int f, int t, int w, int c, bool d);
-    void addToAdjList(int v, int neighbour);
+    void addToAdjList(int v, int neighbour, int edgeIndex = -1);
 
     int getVertexCount() const;
     int getEdgeCount() const;
@@ -107,5 +108,8 @@ public:
     int getMaxDegree() const;
     int getNeighbourCount(int v) const;
     int getNeighbour(int v, int idx) const;
+    int getOutCount(int v) const;
+    int getOutNeighbour(int v, int i) const;
+    int getOutEdgeIndex(int v, int i) const;
     int getMatrixCell(int r, int c) const;
 };

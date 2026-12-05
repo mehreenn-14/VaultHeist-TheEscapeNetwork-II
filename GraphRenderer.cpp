@@ -14,6 +14,7 @@ void GraphRenderer::initEmpty()
     nodePositions = nullptr;
     vertexStates = nullptr;
     vertexBadges = nullptr;
+    vertexDistLabels = nullptr;
     vertexCapacity = 0;
     edgeStates = nullptr;
     edgeBadges = nullptr;
@@ -23,6 +24,7 @@ void GraphRenderer::initEmpty()
     focusVertexA = -1;
     focusVertexB = -1;
     showWeights = true;
+    showDistances = false;
 }
 
 void GraphRenderer::clearArrays()
@@ -35,6 +37,9 @@ void GraphRenderer::clearArrays()
 
     delete[] vertexBadges;
     vertexBadges = nullptr;
+
+    delete[] vertexDistLabels;
+    vertexDistLabels = nullptr;
 
     vertexCapacity = 0;
 
@@ -59,12 +64,14 @@ void GraphRenderer::allocateForGraph()
     nodePositions = new sf::Vector2f[vertexCapacity];
     vertexStates = new int[vertexCapacity];
     vertexBadges = new string[vertexCapacity];
+    vertexDistLabels = new string[vertexCapacity];
 
     for (int i = 0; i < vertexCapacity; i++)
     {
         nodePositions[i] = sf::Vector2f(0.0f, 0.0f);
         vertexStates[i] = VSTATE_NEUTRAL;
         vertexBadges[i] = "";
+        vertexDistLabels[i] = "";
     }
 
     edgeCapacity = graph->getEdgeCount();
@@ -129,6 +136,7 @@ void GraphRenderer::copyFrom(const GraphRenderer& other)
     focusVertexA = other.focusVertexA;
     focusVertexB = other.focusVertexB;
     showWeights = other.showWeights;
+    showDistances = other.showDistances;
 
     if (other.vertexCapacity > 0 && other.nodePositions != nullptr)
     {
@@ -136,11 +144,13 @@ void GraphRenderer::copyFrom(const GraphRenderer& other)
         nodePositions = new sf::Vector2f[vertexCapacity];
         vertexStates = new int[vertexCapacity];
         vertexBadges = new string[vertexCapacity];
+        vertexDistLabels = new string[vertexCapacity];
         for (int i = 0; i < vertexCapacity; i++)
         {
             nodePositions[i] = other.nodePositions[i];
             vertexStates[i] = other.vertexStates[i];
             vertexBadges[i] = other.vertexBadges[i];
+            vertexDistLabels[i] = (other.vertexDistLabels != nullptr) ? other.vertexDistLabels[i] : "";
         }
     }
 
@@ -193,6 +203,41 @@ void GraphRenderer::drawEdgeLine(sf::RenderWindow& window, sf::Vector2f a, sf::V
     line.setRotation(angle);
     line.setFillColor(color);
     window.draw(line);
+}
+
+void GraphRenderer::drawArrowhead(sf::RenderWindow& window, sf::Vector2f from, sf::Vector2f to, float radius, sf::Color color) const
+{
+    float dx = to.x - from.x;
+    float dy = to.y - from.y;
+    float len = sqrt(dx * dx + dy * dy);
+    if (len < radius + 12.0f)
+    {
+        return;
+    }
+
+    float ux = dx / len;
+    float uy = dy / len;
+    float px = -uy;
+    float py = ux;
+
+    // Place arrowhead tip just outside the target vertex circle
+    float tipBack = radius + 4.0f;
+    float arrowLen = 14.0f;
+    float arrowHalfW = 7.5f;
+
+    sf::Vector2f tip(to.x - ux * tipBack, to.y - uy * tipBack);
+    sf::Vector2f baseCenter(tip.x - ux * arrowLen, tip.y - uy * arrowLen);
+    sf::Vector2f leftPt(baseCenter.x + px * arrowHalfW, baseCenter.y + py * arrowHalfW);
+    sf::Vector2f rightPt(baseCenter.x - px * arrowHalfW, baseCenter.y - py * arrowHalfW);
+
+    sf::ConvexShape arrow(3);
+    arrow.setPoint(0, tip);
+    arrow.setPoint(1, leftPt);
+    arrow.setPoint(2, rightPt);
+    arrow.setFillColor(color);
+    arrow.setOutlineThickness(1.0f);
+    arrow.setOutlineColor(sf::Color(14, 10, 12, 220));
+    window.draw(arrow);
 }
 
 void GraphRenderer::setFont(const sf::Font* newFont)
@@ -268,6 +313,32 @@ void GraphRenderer::setEdgeState(int edgeIndex, int state, string badge)
 void GraphRenderer::setShowWeights(bool newShowWeights)
 {
     showWeights = newShowWeights;
+}
+
+void GraphRenderer::setShowDistances(bool newShowDistances)
+{
+    showDistances = newShowDistances;
+}
+
+void GraphRenderer::clearDistanceLabels()
+{
+    if (vertexDistLabels == nullptr)
+    {
+        return;
+    }
+    for (int i = 0; i < vertexCapacity; i++)
+    {
+        vertexDistLabels[i] = "";
+    }
+}
+
+void GraphRenderer::setVertexDistanceLabel(int v, string label)
+{
+    if (v < 0 || v >= vertexCapacity || vertexDistLabels == nullptr)
+    {
+        return;
+    }
+    vertexDistLabels[v] = label;
 }
 
 void GraphRenderer::setFocusVertices(int vA, int vB)
@@ -468,6 +539,29 @@ void GraphRenderer::draw(sf::RenderWindow& window) const
                 eBadge = "X";
             }
         }
+        else if (eState == ESTATE_CURRENT)
+        {
+            edgeColor = sf::Color(255, 212, 72, 250);
+            edgeThick = 5.8f;
+            if (eBadge == "")
+            {
+                eBadge = "NOW";
+            }
+        }
+        else if (eState == ESTATE_SKIPPED)
+        {
+            edgeColor = sf::Color(150, 154, 162, 220);
+            edgeThick = 3.6f;
+            if (eBadge == "")
+            {
+                eBadge = "SKIP";
+            }
+        }
+        else if (eState == ESTATE_TRAIL)
+        {
+            edgeColor = sf::Color(92, 235, 132, 250);
+            edgeThick = 5.8f;
+        }
         else if (i == hoveredEdge)
         {
             edgeColor = sf::Color(250, 205, 65, 245);
@@ -491,19 +585,26 @@ void GraphRenderer::draw(sf::RenderWindow& window) const
 
         drawEdgeLine(window, posA, posB, edgeThick, edgeColor);
 
+        // Direction cue: draw arrowhead on one-way streets
+        if (e.directed)
+        {
+            drawArrowhead(window, posA, posB, nodeRadius, edgeColor);
+        }
+
         sf::Vector2f mid((posA.x + posB.x) / 2.0f, (posA.y + posB.y) / 2.0f);
 
         // Weight label pill at the midpoint (only when showWeights is true)
         if (showWeights)
         {
-            float pillW = nodeRadius * 1.15f;
+            bool isNegative = (e.weight < 0);
+            float pillW = isNegative ? (nodeRadius * 1.45f) : (nodeRadius * 1.15f);
             float pillH = nodeRadius * 0.85f;
             sf::RectangleShape pill(sf::Vector2f(pillW, pillH));
             pill.setOrigin(pillW / 2.0f, pillH / 2.0f);
             pill.setPosition(mid);
-            pill.setFillColor(sf::Color(16, 10, 12, 235));
-            pill.setOutlineThickness(1.2f);
-            pill.setOutlineColor(edgeColor);
+            pill.setFillColor(isNegative ? sf::Color(68, 16, 22, 240) : sf::Color(16, 10, 12, 235));
+            pill.setOutlineThickness(isNegative ? 1.8f : 1.2f);
+            pill.setOutlineColor(isNegative ? sf::Color(255, 150, 75) : edgeColor);
             window.draw(pill);
 
             if (font != nullptr)
@@ -514,9 +615,32 @@ void GraphRenderer::draw(sf::RenderWindow& window) const
                 unsigned int wSize = (unsigned int)(nodeRadius * 0.72f);
                 if (wSize < 13) wSize = 13;
                 wText.setCharacterSize(wSize);
-                wText.setFillColor(sf::Color(242, 236, 228));
+                wText.setFillColor(isNegative ? sf::Color(255, 220, 125) : sf::Color(242, 236, 228));
                 centerText(wText, mid.x, mid.y);
                 window.draw(wText);
+
+                // Second cue for negative costs: small "-" badge beside the cost pill
+                if (isNegative)
+                {
+                    float negR = 8.0f;
+                    float nx = mid.x + pillW / 2.0f + 5.0f;
+                    float ny = mid.y - pillH / 2.0f;
+                    sf::CircleShape negBadge(negR);
+                    negBadge.setOrigin(negR, negR);
+                    negBadge.setPosition(nx, ny);
+                    negBadge.setFillColor(sf::Color(255, 150, 65));
+                    negBadge.setOutlineThickness(1.0f);
+                    negBadge.setOutlineColor(sf::Color(20, 10, 12));
+                    window.draw(negBadge);
+
+                    sf::Text negTxt;
+                    negTxt.setFont(*font);
+                    negTxt.setString("-");
+                    negTxt.setCharacterSize(14);
+                    negTxt.setFillColor(sf::Color(14, 8, 10));
+                    centerText(negTxt, nx, ny - 1.0f);
+                    window.draw(negTxt);
+                }
             }
         }
 
@@ -719,6 +843,37 @@ void GraphRenderer::draw(sf::RenderWindow& window) const
 
                 centerText(badgeText, pos.x, bY);
                 window.draw(badgeText);
+            }
+
+            // Small distance label pill next to vertex when enabled ("INF" when unreached)
+            if (showDistances && vertexDistLabels != nullptr && vertexDistLabels[i] != "")
+            {
+                sf::Text dText;
+                dText.setFont(*font);
+                dText.setString(vertexDistLabels[i]);
+                unsigned int dSize = (unsigned int)(nodeRadius * 0.64f);
+                if (dSize < 12) dSize = 12;
+                dText.setCharacterSize(dSize);
+                dText.setLetterSpacing(1.2f);
+                bool isInf = (vertexDistLabels[i] == "INF");
+                dText.setFillColor(isInf ? sf::Color(175, 172, 178) : sf::Color(255, 226, 115));
+
+                sf::FloatRect dBounds = dText.getLocalBounds();
+                float dW = dBounds.width + 12.0f;
+                float dH = dBounds.height + 8.0f;
+                float dX = pos.x + nodeRadius + dW / 2.0f + 5.0f;
+                float dY = pos.y - nodeRadius * 0.35f;
+
+                sf::RectangleShape dPill(sf::Vector2f(dW, dH));
+                dPill.setOrigin(dW / 2.0f, dH / 2.0f);
+                dPill.setPosition(dX, dY);
+                dPill.setFillColor(sf::Color(14, 10, 14, 235));
+                dPill.setOutlineThickness(1.3f);
+                dPill.setOutlineColor(isInf ? sf::Color(120, 120, 128) : sf::Color(255, 212, 72));
+                window.draw(dPill);
+
+                centerText(dText, dX, dY);
+                window.draw(dText);
             }
         }
     }

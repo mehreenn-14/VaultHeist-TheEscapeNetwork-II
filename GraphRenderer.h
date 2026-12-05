@@ -17,6 +17,9 @@ const int VSTATE_WRONG = 5;
 const int ESTATE_NEUTRAL = 0;
 const int ESTATE_ACCEPTED = 1;
 const int ESTATE_REJECTED = 2;
+const int ESTATE_CURRENT = 3;
+const int ESTATE_SKIPPED = 4;
+const int ESTATE_TRAIL = 5;
 
 class GraphRenderer
 {
@@ -33,6 +36,7 @@ private:
     sf::Vector2f* nodePositions;
     int* vertexStates;
     string* vertexBadges;
+    string* vertexDistLabels;
     int vertexCapacity;
 
     int* edgeStates;
@@ -44,6 +48,7 @@ private:
     int focusVertexA;
     int focusVertexB;
     bool showWeights;
+    bool showDistances;
 
     void initEmpty();
     void clearArrays();
@@ -52,6 +57,7 @@ private:
     void copyFrom(const GraphRenderer& other);
     void centerText(sf::Text& text, float x, float y) const;
     void drawEdgeLine(sf::RenderWindow& window, sf::Vector2f a, sf::Vector2f b, float thickness, sf::Color color) const;
+    void drawArrowhead(sf::RenderWindow& window, sf::Vector2f from, sf::Vector2f to, float radius, sf::Color color) const;
 
 public:
     GraphRenderer()
@@ -77,6 +83,9 @@ public:
     void clearEdgeStates();
     void setEdgeState(int edgeIndex, int state, string badge);
     void setShowWeights(bool newShowWeights);
+    void setShowDistances(bool newShowDistances);
+    void clearDistanceLabels();
+    void setVertexDistanceLabel(int v, string label);
     void setFocusVertices(int vA, int vB);
     void setHoveredVertex(int v);
     void setHoveredEdge(int edgeIndex);

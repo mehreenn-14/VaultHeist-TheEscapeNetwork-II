@@ -1,0 +1,23 @@
+{
+  "id": "2.2",
+  "title": "Toll Trap",
+  "act": 2,
+  "kind": 3,
+  "objective": "Trace Bellman-Ford across each street pass to handle toll rebates and detect a reachable negative cycle.",
+  "source": 0,
+  "maxHeat": 5,
+  "mistakePenalty": 1,
+  "vertices": [
+    { "id": 0, "label": "Vault District", "x": 0.14, "y": 0.50 },
+    { "id": 1, "label": "Harbour",        "x": 0.44, "y": 0.18 },
+    { "id": 2, "label": "Market",         "x": 0.48, "y": 0.80 },
+    { "id": 3, "label": "Rail Yard",      "x": 0.82, "y": 0.48 }
+  ],
+  "edges": [
+    { "id": 0, "from": 0, "to": 1, "weight": 2,  "directed": true },
+    { "id": 1, "from": 1, "to": 2, "weight": 2,  "directed": true },
+    { "id": 2, "from": 2, "to": 3, "weight": -4, "directed": true },
+    { "id": 3, "from": 3, "to": 1, "weight": 1,  "directed": true }
+  ],
+  "expectedNegativeCycle": true
+}

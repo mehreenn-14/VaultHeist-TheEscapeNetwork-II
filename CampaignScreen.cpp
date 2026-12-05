@@ -7,15 +7,25 @@ void CampaignScreen::initEmpty()
 {
     windowW = 1280.0f;
     windowH = 720.0f;
+    mapWidth = 1920.0f;
+    mapHeight = 3600.0f;
+    mapScale = 1.0f;
+    scrollY = 0.0f;
+    maxScrollY = 0.0f;
     bgTexture = nullptr;
     bgLoaded = false;
     scoreManager = nullptr;
+    routePointCount = 0;
+    routePoints = nullptr;
     stopCount = 0;
     stopActs = nullptr;
     stopCodes = nullptr;
     stopTitles = nullptr;
-    stopPositions = nullptr;
-    stopCards = nullptr;
+    stopMapPos = nullptr;
+    stopSegment = nullptr;
+    stopLabelLeft = nullptr;
+    topBarH = 86.0f;
+    botBarH = 66.0f;
     backHovered = false;
     hoveredStop = -1;
     selectedLevelIndex = -1;
@@ -27,6 +37,10 @@ void CampaignScreen::clearMemory()
     delete bgTexture;
     bgTexture = nullptr;
 
+    delete[] routePoints;
+    routePoints = nullptr;
+    routePointCount = 0;
+
     delete[] stopActs;
     stopActs = nullptr;
 
@@ -36,44 +50,69 @@ void CampaignScreen::clearMemory()
     delete[] stopTitles;
     stopTitles = nullptr;
 
-    delete[] stopPositions;
-    stopPositions = nullptr;
+    delete[] stopMapPos;
+    stopMapPos = nullptr;
 
-    delete[] stopCards;
-    stopCards = nullptr;
+    delete[] stopSegment;
+    stopSegment = nullptr;
+
+    delete[] stopLabelLeft;
+    stopLabelLeft = nullptr;
 
     stopCount = 0;
 }
 
-void CampaignScreen::allocateStops()
+void CampaignScreen::allocateMapData()
 {
     clearMemory();
 
     bgTexture = new sf::Texture();
 
+    mapWidth = 1920.0f;
+    mapHeight = 3600.0f;
+    mapScale = windowW / mapWidth;
+    maxScrollY = mapHeight * mapScale - windowH;
+    if (maxScrollY < 0.0f)
+    {
+        maxScrollY = 0.0f;
+    }
+
+    // Route polyline points in map pixels (Vault District at bottom to Airfield at top)
+    routePointCount = 13;
+    routePoints = new sf::Vector2f[routePointCount];
+    routePoints[0]  = sf::Vector2f(560.0f,  3480.0f);
+    routePoints[1]  = sf::Vector2f(560.0f,  3200.0f);
+    routePoints[2]  = sf::Vector2f(920.0f,  2840.0f);
+    routePoints[3]  = sf::Vector2f(920.0f,  2600.0f);
+    routePoints[4]  = sf::Vector2f(1320.0f, 2200.0f);
+    routePoints[5]  = sf::Vector2f(1320.0f, 1960.0f);
+    routePoints[6]  = sf::Vector2f(920.0f,  1560.0f);
+    routePoints[7]  = sf::Vector2f(920.0f,  1300.0f);
+    routePoints[8]  = sf::Vector2f(560.0f,  940.0f);
+    routePoints[9]  = sf::Vector2f(560.0f,  700.0f);
+    routePoints[10] = sf::Vector2f(800.0f,  460.0f);
+    routePoints[11] = sf::Vector2f(800.0f,  330.0f);
+    routePoints[12] = sf::Vector2f(960.0f,  170.0f);
+
+    // 10 campaign stops (map pixels, route segment index, label side L/R)
     stopCount = 10;
     stopActs = new int[stopCount];
     stopCodes = new string[stopCount];
     stopTitles = new string[stopCount];
-    stopPositions = new sf::Vector2f[stopCount];
-    stopCards = new sf::RectangleShape[stopCount];
+    stopMapPos = new sf::Vector2f[stopCount];
+    stopSegment = new int[stopCount];
+    stopLabelLeft = new bool[stopCount];
 
-    // Mission numbers and titles from Deliverable 02 Section 3
-    stopCodes[0] = "1.1"; stopTitles[0] = "Map the City";        stopActs[0] = 1;
-    stopCodes[1] = "1.2"; stopTitles[1] = "Scout the Districts"; stopActs[1] = 1;
-    stopCodes[2] = "2.1"; stopTitles[2] = "Fastest Escape";      stopActs[2] = 2;
-    stopCodes[3] = "2.2"; stopTitles[3] = "Toll Trap";           stopActs[3] = 2;
-    stopCodes[4] = "3.1"; stopTitles[4] = "Build the Tunnel";    stopActs[4] = 3;
-    stopCodes[5] = "3.2"; stopTitles[5] = "Power the District";  stopActs[5] = 3;
-    stopCodes[6] = "4.1"; stopTitles[6] = "Schedule the Heist";  stopActs[6] = 4;
-    stopCodes[7] = "4.2"; stopTitles[7] = "Crew Assignment";     stopActs[7] = 4;
-    stopCodes[8] = "5.1"; stopTitles[8] = "Find the Weak Point"; stopActs[8] = 5;
-    stopCodes[9] = "5.2"; stopTitles[9] = "Escape Capacity";     stopActs[9] = 5;
-
-    for (int i = 0; i < stopCount; i++)
-    {
-        stopPositions[i] = sf::Vector2f(0.0f, 0.0f);
-    }
+    stopCodes[0] = "1.1"; stopTitles[0] = "MAP THE CITY";        stopActs[0] = 1; stopMapPos[0] = sf::Vector2f(560.0f,  3300.0f); stopSegment[0] = 0;  stopLabelLeft[0] = false;
+    stopCodes[1] = "1.2"; stopTitles[1] = "SCOUT THE DISTRICTS"; stopActs[1] = 1; stopMapPos[1] = sf::Vector2f(740.0f,  3020.0f); stopSegment[1] = 1;  stopLabelLeft[1] = true;
+    stopCodes[2] = "2.1"; stopTitles[2] = "FASTEST ESCAPE";      stopActs[2] = 2; stopMapPos[2] = sf::Vector2f(920.0f,  2720.0f); stopSegment[2] = 2;  stopLabelLeft[2] = false;
+    stopCodes[3] = "2.2"; stopTitles[3] = "TOLL TRAP";           stopActs[3] = 2; stopMapPos[3] = sf::Vector2f(1120.0f, 2400.0f); stopSegment[3] = 3;  stopLabelLeft[3] = true;
+    stopCodes[4] = "3.1"; stopTitles[4] = "BUILD THE TUNNEL";    stopActs[4] = 3; stopMapPos[4] = sf::Vector2f(1320.0f, 2080.0f); stopSegment[4] = 4;  stopLabelLeft[4] = false;
+    stopCodes[5] = "3.2"; stopTitles[5] = "POWER THE DISTRICT";  stopActs[5] = 3; stopMapPos[5] = sf::Vector2f(1120.0f, 1760.0f); stopSegment[5] = 5;  stopLabelLeft[5] = false;
+    stopCodes[6] = "4.1"; stopTitles[6] = "SCHEDULE THE HEIST";  stopActs[6] = 4; stopMapPos[6] = sf::Vector2f(920.0f,  1380.0f); stopSegment[6] = 6;  stopLabelLeft[6] = false;
+    stopCodes[7] = "4.2"; stopTitles[7] = "CREW ASSIGNMENT";     stopActs[7] = 4; stopMapPos[7] = sf::Vector2f(740.0f,  1120.0f); stopSegment[7] = 7;  stopLabelLeft[7] = true;
+    stopCodes[8] = "5.1"; stopTitles[8] = "FIND THE WEAK POINT"; stopActs[8] = 5; stopMapPos[8] = sf::Vector2f(680.0f,  580.0f);  stopSegment[8] = 9;  stopLabelLeft[8] = true;
+    stopCodes[9] = "5.2"; stopTitles[9] = "ESCAPE CAPACITY";     stopActs[9] = 5; stopMapPos[9] = sf::Vector2f(800.0f,  400.0f);  stopSegment[9] = 10; stopLabelLeft[9] = false;
 }
 
 void CampaignScreen::copyFrom(const CampaignScreen& other)
@@ -82,21 +121,23 @@ void CampaignScreen::copyFrom(const CampaignScreen& other)
     windowH = other.windowH;
     font = other.font;
     bgLoaded = other.bgLoaded;
-    scoreManager = other.scoreManager; // borrowed pointer
+    scoreManager = other.scoreManager;
+    scrollY = other.scrollY;
     backHovered = other.backHovered;
     hoveredStop = other.hoveredStop;
     selectedLevelIndex = other.selectedLevelIndex;
     action = other.action;
 
-    allocateStops();
+    allocateMapData();
 
     if (bgLoaded && other.bgTexture != nullptr && bgTexture != nullptr)
     {
         *bgTexture = *(other.bgTexture);
         bgSprite.setTexture(*bgTexture);
-        fitBackground();
+        bgSprite.setScale(mapScale, mapScale);
     }
-    setupLayout();
+    setupFixedUI();
+    clampScroll();
 }
 
 CampaignScreen& CampaignScreen::operator=(const CampaignScreen& other)
@@ -115,86 +156,22 @@ CampaignScreen::~CampaignScreen()
     clearMemory();
 }
 
-void CampaignScreen::centerText(sf::Text& text, float x, float y) const
+void CampaignScreen::setupFixedUI()
 {
-    sf::FloatRect bounds = text.getLocalBounds();
-    text.setOrigin(bounds.left + bounds.width / 2.0f, bounds.top + bounds.height / 2.0f);
-    text.setPosition(x, y);
-}
+    topBarH = windowH * 0.115f;
+    if (topBarH < 72.0f) topBarH = 72.0f;
+    if (topBarH > 98.0f) topBarH = 98.0f;
 
-void CampaignScreen::fitBackground()
-{
-    if (!bgLoaded || bgTexture == nullptr)
-    {
-        return;
-    }
-    sf::Vector2u size = bgTexture->getSize();
-    if (size.x == 0 || size.y == 0)
-    {
-        return;
-    }
-    float scaleX = windowW / (float)size.x;
-    float scaleY = windowH / (float)size.y;
-    float scale = (scaleY > scaleX) ? scaleY : scaleX;
-    bgSprite.setScale(scale, scale);
-    bgSprite.setPosition((windowW - (float)size.x * scale) / 2.0f,
-        (windowH - (float)size.y * scale) / 2.0f);
-}
+    botBarH = windowH * 0.088f;
+    if (botBarH < 56.0f) botBarH = 56.0f;
+    if (botBarH > 74.0f) botBarH = 74.0f;
 
-void CampaignScreen::setupLayout()
-{
-    float marginX = windowW * 0.03f;
-    float topH = windowH * 0.12f;
-    float botH = windowH * 0.10f;
-    float mapTop = topH + windowH * 0.04f;
-    float mapBot = windowH - botH - windowH * 0.03f;
-    float mapW = windowW - 2.0f * marginX;
-    float mapH = mapBot - mapTop;
-
-    // 5 Act columns across the screen; each act holds 2 staggered street stops
-    float colGap = mapW * 0.015f;
-    float colW = (mapW - 4.0f * colGap) / 5.0f;
-
-    float cardW = colW * 0.84f;
-    float cardH = mapH * 0.25f;
-    if (cardH < 86.0f) cardH = 86.0f;
-    if (cardH > 140.0f) cardH = 140.0f;
-
-    // Staggered vertical route running from Vault District (left) to Airfield (right)
-    float* rowFractions = new float[10];
-    rowFractions[0] = 0.72f; // 1.1 Vault District start (lower)
-    rowFractions[1] = 0.34f; // 1.2 (upper)
-    rowFractions[2] = 0.66f; // 2.1
-    rowFractions[3] = 0.30f; // 2.2
-    rowFractions[4] = 0.70f; // 3.1
-    rowFractions[5] = 0.34f; // 3.2
-    rowFractions[6] = 0.66f; // 4.1
-    rowFractions[7] = 0.30f; // 4.2
-    rowFractions[8] = 0.68f; // 5.1
-    rowFractions[9] = 0.30f; // 5.2 Airfield goal (upper right)
-
-    for (int i = 0; i < stopCount; i++)
-    {
-        int actIdx = stopActs[i] - 1; // 0..4
-        float colX = marginX + (float)actIdx * (colW + colGap);
-        float cx = colX + colW * 0.5f;
-        float cy = mapTop + mapH * rowFractions[i];
-
-        stopPositions[i] = sf::Vector2f(cx, cy);
-        stopCards[i].setSize(sf::Vector2f(cardW, cardH));
-        stopCards[i].setOrigin(cardW / 2.0f, cardH / 2.0f);
-        stopCards[i].setPosition(cx, cy);
-    }
-
-    delete[] rowFractions;
-    rowFractions = nullptr;
-
-    // Back button in the bottom bar
-    float btnW = windowW * 0.14f;
+    float marginX = windowW * 0.022f;
+    float btnW = windowW * 0.135f;
     if (btnW < 130.0f) btnW = 130.0f;
-    float btnH = botH * 0.62f;
+    float btnH = botBarH * 0.66f;
     float btnX = marginX;
-    float btnY = windowH - botH * 0.80f;
+    float btnY = windowH - botBarH + (botBarH - btnH) / 2.0f;
 
     backButton.setSize(sf::Vector2f(btnW, btnH));
     backButton.setPosition(btnX, btnY);
@@ -209,6 +186,82 @@ void CampaignScreen::setupLayout()
     centerText(backButtonText, btnX + btnW / 2.0f, btnY + btnH / 2.0f);
 }
 
+void CampaignScreen::clampScroll()
+{
+    if (scrollY < 0.0f)
+    {
+        scrollY = 0.0f;
+    }
+    if (scrollY > maxScrollY)
+    {
+        scrollY = maxScrollY;
+    }
+}
+
+sf::Vector2f CampaignScreen::mapToScreen(sf::Vector2f mapPt) const
+{
+    return sf::Vector2f(mapPt.x * mapScale, mapPt.y * mapScale - scrollY);
+}
+
+sf::FloatRect CampaignScreen::getStopPlateRect(int index) const
+{
+    if (index < 0 || index >= stopCount || stopMapPos == nullptr || stopLabelLeft == nullptr)
+    {
+        return sf::FloatRect(0.0f, 0.0f, 0.0f, 0.0f);
+    }
+
+    sf::Vector2f center = mapToScreen(stopMapPos[index]);
+    float ringR = 26.0f * mapScale;
+    float plateW = 280.0f * mapScale;
+    float plateH = 104.0f * mapScale;
+    if (plateW < 195.0f) plateW = 195.0f;
+    if (plateH < 72.0f) plateH = 72.0f;
+
+    float gap = 16.0f * mapScale;
+    if (gap < 10.0f) gap = 10.0f;
+
+    float px = stopLabelLeft[index] ? (center.x - ringR - gap - plateW) : (center.x + ringR + gap);
+    float py = center.y - plateH / 2.0f;
+
+    return sf::FloatRect(px, py, plateW, plateH);
+}
+
+int CampaignScreen::hitTestStop(sf::Vector2f mouse) const
+{
+    // Ignore clicks over fixed top header or bottom bar
+    if (mouse.y < topBarH || mouse.y > windowH - botBarH)
+    {
+        return -1;
+    }
+
+    float hitR = 30.0f * mapScale;
+    if (hitR < 22.0f) hitR = 22.0f;
+    float hitRSq = hitR * hitR;
+
+    for (int i = 0; i < stopCount; i++)
+    {
+        sf::Vector2f center = mapToScreen(stopMapPos[i]);
+        float dx = mouse.x - center.x;
+        float dy = mouse.y - center.y;
+        if (dx * dx + dy * dy <= hitRSq)
+        {
+            return i;
+        }
+        if (getStopPlateRect(i).contains(mouse))
+        {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void CampaignScreen::centerText(sf::Text& text, float x, float y) const
+{
+    sf::FloatRect bounds = text.getLocalBounds();
+    text.setOrigin(bounds.left + bounds.width / 2.0f, bounds.top + bounds.height / 2.0f);
+    text.setPosition(x, y);
+}
+
 void CampaignScreen::setScoreManager(ScoreManager* newScoreManager)
 {
     scoreManager = newScoreManager;
@@ -216,13 +269,13 @@ void CampaignScreen::setScoreManager(ScoreManager* newScoreManager)
 
 int CampaignScreen::getStopStatus(int index) const
 {
-    // Unlock rule: Level 1.1 is always AVAILABLE; Level 1.2 unlocks when 1.1 is COMPLETED;
-    // Levels 2.1 to 5.2 remain LOCKED regardless of completion.
+    // Unlock rule: level 1.1 is always AVAILABLE; level n becomes AVAILABLE when
+    // level n-1 is COMPLETED AND n < IMPLEMENTED_LEVELS. Levels 3.1..5.2 stay LOCKED.
     if (index < 0 || index >= stopCount)
     {
         return STOP_LOCKED;
     }
-    if (index >= 2)
+    if (index >= IMPLEMENTED_LEVELS)
     {
         return STOP_LOCKED;
     }
@@ -234,7 +287,7 @@ int CampaignScreen::getStopStatus(int index) const
     {
         return STOP_AVAILABLE;
     }
-    if (index == 1 && scoreManager != nullptr && scoreManager->isLevelCompleted(0))
+    if (scoreManager != nullptr && scoreManager->isLevelCompleted(index - 1))
     {
         return STOP_AVAILABLE;
     }
@@ -250,6 +303,31 @@ int CampaignScreen::getStopStars(int index) const
     return scoreManager->getBestStars(index);
 }
 
+void CampaignScreen::focusActiveStop()
+{
+    // Scroll so the first AVAILABLE stop is centered on screen; otherwise Vault District at the bottom
+    int targetIdx = -1;
+    for (int i = 0; i < stopCount; i++)
+    {
+        if (getStopStatus(i) == STOP_AVAILABLE)
+        {
+            targetIdx = i;
+            break;
+        }
+    }
+
+    if (targetIdx >= 0 && stopMapPos != nullptr)
+    {
+        scrollY = stopMapPos[targetIdx].y * mapScale - windowH * 0.52f;
+    }
+    else
+    {
+        // Show Vault District at the bottom
+        scrollY = maxScrollY;
+    }
+    clampScroll();
+}
+
 bool CampaignScreen::load()
 {
     if (!font.loadFromFile("assets/fonts/BebasNeue-Regular.ttf"))
@@ -258,48 +336,81 @@ bool CampaignScreen::load()
         return false;
     }
 
-    if (bgTexture != nullptr && bgTexture->loadFromFile("assets/backgrounds/menu_bg.png"))
+    if (bgTexture != nullptr && bgTexture->loadFromFile("assets/backgrounds/campaign_map_bg.png"))
     {
         bgTexture->setSmooth(true);
         bgSprite.setTexture(*bgTexture);
+        sf::Vector2u sz = bgTexture->getSize();
+        if (sz.x > 0 && sz.y > 0)
+        {
+            mapWidth = (float)sz.x;
+            mapHeight = (float)sz.y;
+            mapScale = windowW / mapWidth;
+            maxScrollY = mapHeight * mapScale - windowH;
+            if (maxScrollY < 0.0f) maxScrollY = 0.0f;
+        }
+        bgSprite.setScale(mapScale, mapScale);
         bgLoaded = true;
-        fitBackground();
     }
     else
     {
-        cout << "CampaignScreen warning: could not load assets/backgrounds/menu_bg.png" << endl;
+        cout << "CampaignScreen warning: could not load assets/backgrounds/campaign_map_bg.png" << endl;
         bgLoaded = false;
     }
 
-    setupLayout();
+    setupFixedUI();
+    focusActiveStop();
     return true;
 }
 
 void CampaignScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& window)
 {
-    if (event.type == sf::Event::KeyPressed && event.key.code == sf::Keyboard::Escape)
+    if (event.type == sf::Event::KeyPressed)
     {
-        action = CAMPAIGN_ACTION_BACK;
+        if (event.key.code == sf::Keyboard::Escape)
+        {
+            action = CAMPAIGN_ACTION_BACK;
+            return;
+        }
+        float keyStep = 85.0f;
+        float pageStep = windowH * 0.65f;
+        if (event.key.code == sf::Keyboard::Up)
+        {
+            scrollY -= keyStep;
+            clampScroll();
+            return;
+        }
+        if (event.key.code == sf::Keyboard::Down)
+        {
+            scrollY += keyStep;
+            clampScroll();
+            return;
+        }
+        if (event.key.code == sf::Keyboard::PageUp)
+        {
+            scrollY -= pageStep;
+            clampScroll();
+            return;
+        }
+        if (event.key.code == sf::Keyboard::PageDown)
+        {
+            scrollY += pageStep;
+            clampScroll();
+            return;
+        }
+    }
+    else if (event.type == sf::Event::MouseWheelScrolled)
+    {
+        float wheelStep = 110.0f;
+        scrollY -= event.mouseWheelScroll.delta * wheelStep;
+        clampScroll();
         return;
     }
-
-    if (event.type == sf::Event::MouseMoved)
+    else if (event.type == sf::Event::MouseMoved)
     {
         sf::Vector2f mouse = window.mapPixelToCoords(sf::Vector2i(event.mouseMove.x, event.mouseMove.y));
         backHovered = backButton.getGlobalBounds().contains(mouse);
-
-        hoveredStop = -1;
-        if (stopCards != nullptr)
-        {
-            for (int i = 0; i < stopCount; i++)
-            {
-                if (stopCards[i].getGlobalBounds().contains(mouse))
-                {
-                    hoveredStop = i;
-                    break;
-                }
-            }
-        }
+        hoveredStop = hitTestStop(mouse);
     }
     else if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left)
     {
@@ -310,21 +421,15 @@ void CampaignScreen::handleEvent(const sf::Event& event, const sf::RenderWindow&
             return;
         }
 
-        if (stopCards != nullptr)
+        int hit = hitTestStop(mouse);
+        if (hit >= 0)
         {
-            for (int i = 0; i < stopCount; i++)
+            int st = getStopStatus(hit);
+            // Clicking AVAILABLE starts the level; clicking COMPLETED replays it; LOCKED does nothing
+            if (st == STOP_AVAILABLE || st == STOP_COMPLETED)
             {
-                if (stopCards[i].getGlobalBounds().contains(mouse))
-                {
-                    // Clicking an AVAILABLE (or COMPLETED) stop starts that level; LOCKED does nothing
-                    int st = getStopStatus(i);
-                    if (st == STOP_AVAILABLE || st == STOP_COMPLETED)
-                    {
-                        selectedLevelIndex = i;
-                        action = CAMPAIGN_ACTION_PLAY_LEVEL;
-                    }
-                    break;
-                }
+                selectedLevelIndex = hit;
+                action = CAMPAIGN_ACTION_PLAY_LEVEL;
             }
         }
     }
@@ -332,44 +437,72 @@ void CampaignScreen::handleEvent(const sf::Event& event, const sf::RenderWindow&
 
 void CampaignScreen::update()
 {
-    // Static map layout (no animations or scrolling required)
+    clampScroll();
 }
 
-void CampaignScreen::drawStreetSegment(sf::RenderWindow& window, sf::Vector2f a, sf::Vector2f b, bool unlocked) const
+void CampaignScreen::drawThickLine(sf::RenderWindow& window, sf::Vector2f p1, sf::Vector2f p2, float thickness, sf::Color color) const
 {
-    float dx = b.x - a.x;
-    float dy = b.y - a.y;
+    float dx = p2.x - p1.x;
+    float dy = p2.y - p1.y;
     float len = sqrt(dx * dx + dy * dy);
-    float angle = atan2(dy, dx) * 180.0f / 3.14159265f;
-
-    // Outer asphalt road bed
-    sf::RectangleShape road(sf::Vector2f(len, 14.0f));
-    road.setOrigin(0.0f, 7.0f);
-    road.setPosition(a);
-    road.setRotation(angle);
-    road.setFillColor(sf::Color(18, 12, 14, 225));
-    road.setOutlineThickness(1.2f);
-    road.setOutlineColor(unlocked ? sf::Color(226, 30, 24, 210) : sf::Color(115, 24, 28, 130));
-    window.draw(road);
-
-    // Dashed centre lane stripe
-    int dashes = (int)(len / 24.0f);
-    if (dashes < 2) dashes = 2;
-    for (int d = 0; d < dashes; d++)
+    if (len > 0.1f)
     {
-        float t0 = ((float)d + 0.2f) / (float)dashes;
-        float t1 = ((float)d + 0.7f) / (float)dashes;
-        sf::Vector2f p0(a.x + dx * t0, a.y + dy * t0);
-        sf::Vector2f p1(a.x + dx * t1, a.y + dy * t1);
-        float dLen = sqrt((p1.x - p0.x) * (p1.x - p0.x) + (p1.y - p0.y) * (p1.y - p0.y));
-
-        sf::RectangleShape dash(sf::Vector2f(dLen, 2.5f));
-        dash.setOrigin(0.0f, 1.25f);
-        dash.setPosition(p0);
-        dash.setRotation(angle);
-        dash.setFillColor(unlocked ? sf::Color(250, 205, 65, 220) : sf::Color(165, 36, 36, 120));
-        window.draw(dash);
+        float angle = atan2(dy, dx) * 180.0f / 3.14159265f;
+        sf::RectangleShape seg(sf::Vector2f(len, thickness));
+        seg.setOrigin(0.0f, thickness / 2.0f);
+        seg.setPosition(p1);
+        seg.setRotation(angle);
+        seg.setFillColor(color);
+        window.draw(seg);
     }
+
+    // Small circle at each joint for smooth polyline corners
+    float r = thickness / 2.0f;
+    sf::CircleShape cap1(r);
+    cap1.setOrigin(r, r);
+    cap1.setPosition(p1);
+    cap1.setFillColor(color);
+    window.draw(cap1);
+
+    sf::CircleShape cap2(r);
+    cap2.setOrigin(r, r);
+    cap2.setPosition(p2);
+    cap2.setFillColor(color);
+    window.draw(cap2);
+}
+
+void CampaignScreen::drawCheckMark(sf::RenderWindow& window, sf::Vector2f center, float size, sf::Color color) const
+{
+    sf::Vector2f pA(center.x - size * 0.48f, center.y + size * 0.04f);
+    sf::Vector2f pB(center.x - size * 0.10f, center.y + size * 0.42f);
+    sf::Vector2f pC(center.x + size * 0.52f, center.y - size * 0.36f);
+    float thick = size * 0.22f;
+    if (thick < 2.2f) thick = 2.2f;
+    drawThickLine(window, pA, pB, thick, color);
+    drawThickLine(window, pB, pC, thick, color);
+}
+
+void CampaignScreen::drawPadlock(sf::RenderWindow& window, sf::Vector2f center, float size, sf::Color color) const
+{
+    // Shackle (upper outline rectangle)
+    float shW = size * 0.52f;
+    float shH = size * 0.44f;
+    sf::RectangleShape shackle(sf::Vector2f(shW, shH));
+    shackle.setOrigin(shW / 2.0f, shH);
+    shackle.setPosition(center.x, center.y + size * 0.02f);
+    shackle.setFillColor(sf::Color::Transparent);
+    shackle.setOutlineThickness(2.0f);
+    shackle.setOutlineColor(color);
+    window.draw(shackle);
+
+    // Lock body (solid rectangle)
+    float bodyW = size * 0.80f;
+    float bodyH = size * 0.56f;
+    sf::RectangleShape body(sf::Vector2f(bodyW, bodyH));
+    body.setOrigin(bodyW / 2.0f, 0.0f);
+    body.setPosition(center.x, center.y - size * 0.04f);
+    body.setFillColor(color);
+    window.draw(body);
 }
 
 void CampaignScreen::drawMiniStar(sf::RenderWindow& window, float cx, float cy, float outerR, bool filled) const
@@ -400,278 +533,336 @@ void CampaignScreen::drawMiniStar(sf::RenderWindow& window, float cx, float cy, 
     window.draw(star);
 }
 
+void CampaignScreen::drawTerminal(sf::RenderWindow& window, sf::Vector2f mapPt, string labelText, sf::Color ringCol) const
+{
+    sf::Vector2f p = mapToScreen(mapPt);
+    float outerR = 30.0f * mapScale;
+    float innerR = 18.0f * mapScale;
+
+    sf::CircleShape outer(outerR);
+    outer.setOrigin(outerR, outerR);
+    outer.setPosition(p);
+    outer.setFillColor(sf::Color(12, 8, 10, 220));
+    outer.setOutlineThickness(3.0f);
+    outer.setOutlineColor(ringCol);
+    window.draw(outer);
+
+    sf::CircleShape inner(innerR);
+    inner.setOrigin(innerR, innerR);
+    inner.setPosition(p);
+    inner.setFillColor(ringCol);
+    window.draw(inner);
+
+    sf::Text lbl;
+    lbl.setFont(font);
+    lbl.setString(labelText);
+    unsigned int lSize = (unsigned int)(24.0f * mapScale);
+    if (lSize < 16) lSize = 16;
+    if (lSize > 26) lSize = 26;
+    lbl.setCharacterSize(lSize);
+    lbl.setLetterSpacing(2.5f);
+    lbl.setFillColor(sf::Color(250, 244, 236));
+
+    sf::FloatRect lb = lbl.getLocalBounds();
+    float padX = 12.0f;
+    float padY = 6.0f;
+    float boxW = lb.width + 2.0f * padX;
+    float boxH = lb.height + 2.0f * padY + 4.0f;
+    float boxX = p.x + outerR + 14.0f;
+    float boxY = p.y - boxH / 2.0f;
+
+    sf::RectangleShape plate(sf::Vector2f(boxW, boxH));
+    plate.setPosition(boxX, boxY);
+    plate.setFillColor(sf::Color(10, 6, 8, 228));
+    plate.setOutlineThickness(1.6f);
+    plate.setOutlineColor(ringCol);
+    window.draw(plate);
+
+    centerText(lbl, boxX + boxW / 2.0f, boxY + boxH / 2.0f);
+    window.draw(lbl);
+}
+
 void CampaignScreen::draw(sf::RenderWindow& window) const
 {
+    // 1. Scrollable city map background (scaled to window width, vertical scroll only)
     if (bgLoaded)
     {
-        window.draw(bgSprite);
-        sf::RectangleShape darkVeil(sf::Vector2f(windowW, windowH));
-        darkVeil.setPosition(0.0f, 0.0f);
-        darkVeil.setFillColor(sf::Color(6, 3, 5, 178));
-        window.draw(darkVeil);
+        sf::Sprite s = bgSprite;
+        s.setPosition(0.0f, -scrollY);
+        window.draw(s);
     }
 
-    float marginX = windowW * 0.03f;
-    float topH = windowH * 0.12f;
-    float botH = windowH * 0.10f;
-    float mapTop = topH + windowH * 0.04f;
-    float mapBot = windowH - botH - windowH * 0.03f;
-    float mapW = windowW - 2.0f * marginX;
-    float mapH = mapBot - mapTop;
+    // 2. Act band labels: Act 1 at bottom (2880..3600) up to Act 5 at top (0..720)
+    for (int act = 1; act <= 5; act++)
+    {
+        float bandTop = (float)(5 - act) * 720.0f;
+        sf::Vector2f actPos = mapToScreen(sf::Vector2f(60.0f, bandTop + 28.0f));
 
-    // Header panel
-    sf::RectangleShape header(sf::Vector2f(mapW, topH * 0.82f));
-    header.setPosition(marginX, windowH * 0.02f);
-    header.setFillColor(sf::Color(10, 5, 7, 228));
+        sf::Text actTxt;
+        actTxt.setFont(font);
+        actTxt.setString("ACT " + to_string(act));
+        unsigned int aSize = (unsigned int)(64.0f * mapScale);
+        if (aSize < 34) aSize = 34;
+        if (aSize > 68) aSize = 68;
+        actTxt.setCharacterSize(aSize);
+        actTxt.setLetterSpacing(4.0f);
+        actTxt.setFillColor(sf::Color(226, 30, 24, 230));
+        actTxt.setOutlineThickness(2.0f);
+        actTxt.setOutlineColor(sf::Color(10, 5, 7, 220));
+        actTxt.setPosition(actPos);
+        window.draw(actTxt);
+    }
+
+    // 3. Escape route polyline in code: dark casing (46 px), dim red (30 px), bright red up to last completed stop (30 px)
+    if (routePoints != nullptr && routePointCount >= 2)
+    {
+        float casingW = 46.0f * mapScale;
+        float routeW = 30.0f * mapScale;
+        sf::Color casingCol(14, 10, 12, 235);
+        sf::Color dimRedCol(115, 22, 24, 220);
+        sf::Color brightRedCol(228, 32, 26, 248);
+
+        for (int i = 0; i < routePointCount - 1; i++)
+        {
+            drawThickLine(window, mapToScreen(routePoints[i]), mapToScreen(routePoints[i + 1]), casingW, casingCol);
+        }
+        for (int i = 0; i < routePointCount - 1; i++)
+        {
+            drawThickLine(window, mapToScreen(routePoints[i]), mapToScreen(routePoints[i + 1]), routeW, dimRedCol);
+        }
+
+        // Find last COMPLETED stop and highlight exact path up to that stop
+        int lastCompleted = -1;
+        for (int i = 0; i < stopCount; i++)
+        {
+            if (getStopStatus(i) == STOP_COMPLETED)
+            {
+                lastCompleted = i;
+            }
+        }
+        if (lastCompleted >= 0 && stopSegment != nullptr && stopMapPos != nullptr)
+        {
+            int endSeg = stopSegment[lastCompleted];
+            for (int seg = 0; seg < endSeg && seg < routePointCount - 1; seg++)
+            {
+                drawThickLine(window, mapToScreen(routePoints[seg]), mapToScreen(routePoints[seg + 1]), routeW, brightRedCol);
+            }
+            if (endSeg >= 0 && endSeg < routePointCount)
+            {
+                drawThickLine(window, mapToScreen(routePoints[endSeg]), mapToScreen(stopMapPos[lastCompleted]), routeW, brightRedCol);
+            }
+        }
+    }
+
+    // 4. Route terminals: VAULT DISTRICT / START and AIRFIELD / GOAL
+    drawTerminal(window, sf::Vector2f(560.0f, 3480.0f), "VAULT DISTRICT / START", sf::Color(250, 208, 72));
+    drawTerminal(window, sf::Vector2f(960.0f, 170.0f), "AIRFIELD / GOAL", sf::Color(226, 30, 24));
+
+    // 5. Campaign stops (ring + status cue + label plate)
+    float ringR = 26.0f * mapScale;
+    if (ringR < 17.0f) ringR = 17.0f;
+
+    for (int i = 0; i < stopCount; i++)
+    {
+        sf::Vector2f center = mapToScreen(stopMapPos[i]);
+        int st = getStopStatus(i);
+        int stars = getStopStars(i);
+        bool isHov = (i == hoveredStop) && (st == STOP_AVAILABLE || st == STOP_COMPLETED);
+
+        sf::Color statusCol(125, 128, 136);
+        sf::Color plateFill(16, 14, 18, 212);
+        string statusBadge = "LOCKED";
+
+        if (st == STOP_COMPLETED)
+        {
+            statusCol = sf::Color(92, 235, 132);
+            plateFill = isHov ? sf::Color(22, 68, 38, 238) : sf::Color(12, 34, 22, 224);
+            statusBadge = "OK";
+        }
+        else if (st == STOP_AVAILABLE)
+        {
+            statusCol = sf::Color(255, 212, 72);
+            plateFill = isHov ? sf::Color(68, 48, 14, 242) : sf::Color(24, 16, 10, 228);
+            statusBadge = "AVAILABLE";
+        }
+
+        // Stop ring
+        sf::CircleShape ring(ringR);
+        ring.setOrigin(ringR, ringR);
+        ring.setPosition(center);
+        ring.setFillColor(sf::Color(12, 8, 10, 235));
+        ring.setOutlineThickness(isHov ? 4.5f : 3.4f);
+        ring.setOutlineColor(statusCol);
+        window.draw(ring);
+
+        // Second status cue inside ring (never colour alone)
+        if (st == STOP_COMPLETED)
+        {
+            drawCheckMark(window, center, ringR * 0.95f, statusCol);
+        }
+        else if (st == STOP_AVAILABLE)
+        {
+            float dotR = ringR * 0.42f;
+            sf::CircleShape dot(dotR);
+            dot.setOrigin(dotR, dotR);
+            dot.setPosition(center);
+            dot.setFillColor(statusCol);
+            window.draw(dot);
+        }
+        else
+        {
+            drawPadlock(window, center, ringR * 0.85f, statusCol);
+        }
+
+        // Label plate
+        sf::FloatRect pr = getStopPlateRect(i);
+        sf::RectangleShape plate(sf::Vector2f(pr.width, pr.height));
+        plate.setPosition(pr.left, pr.top);
+        plate.setFillColor(plateFill);
+        plate.setOutlineThickness(isHov ? 2.8f : 1.6f);
+        plate.setOutlineColor(statusCol);
+        window.draw(plate);
+
+        float cx = pr.left + pr.width / 2.0f;
+
+        // "LEVEL x.y"
+        sf::Text codeTxt;
+        codeTxt.setFont(font);
+        codeTxt.setString("LEVEL " + stopCodes[i]);
+        unsigned int cSize = (unsigned int)(pr.height * 0.27f);
+        if (cSize < 14) cSize = 14;
+        if (cSize > 22) cSize = 22;
+        codeTxt.setCharacterSize(cSize);
+        codeTxt.setLetterSpacing(2.5f);
+        codeTxt.setFillColor((st == STOP_LOCKED) ? sf::Color(150, 150, 156) : sf::Color(250, 244, 238));
+        centerText(codeTxt, cx, pr.top + pr.height * 0.22f);
+        window.draw(codeTxt);
+
+        // Mission title
+        sf::Text titleTxt;
+        titleTxt.setFont(font);
+        titleTxt.setString(stopTitles[i]);
+        unsigned int tSize = (unsigned int)(pr.height * 0.22f);
+        if (tSize < 13) tSize = 13;
+        if (tSize > 19) tSize = 19;
+        titleTxt.setCharacterSize(tSize);
+        titleTxt.setLetterSpacing(1.5f);
+        titleTxt.setFillColor((st == STOP_LOCKED) ? sf::Color(132, 132, 138) : sf::Color(238, 230, 222));
+        sf::FloatRect tb = titleTxt.getLocalBounds();
+        if (tb.width > pr.width - 14.0f && tb.width > 1.0f)
+        {
+            unsigned int shrunk = (unsigned int)((float)tSize * ((pr.width - 14.0f) / tb.width));
+            if (shrunk < 11) shrunk = 11;
+            titleTxt.setCharacterSize(shrunk);
+        }
+        centerText(titleTxt, cx, pr.top + pr.height * 0.50f);
+        window.draw(titleTxt);
+
+        // Bottom status strip inside plate: OK + stars / AVAILABLE / LOCKED
+        float stY = pr.top + pr.height * 0.79f;
+        if (st == STOP_COMPLETED)
+        {
+            float pillW = 34.0f;
+            float pillH = 18.0f;
+            float pillX = pr.left + pr.width * 0.24f;
+            sf::RectangleShape pill(sf::Vector2f(pillW, pillH));
+            pill.setOrigin(pillW / 2.0f, pillH / 2.0f);
+            pill.setPosition(pillX, stY);
+            pill.setFillColor(statusCol);
+            window.draw(pill);
+
+            sf::Text okTxt;
+            okTxt.setFont(font);
+            okTxt.setString("OK");
+            okTxt.setCharacterSize(13);
+            okTxt.setLetterSpacing(1.5f);
+            okTxt.setFillColor(sf::Color(10, 14, 12));
+            centerText(okTxt, pillX, stY);
+            window.draw(okTxt);
+
+            float starStart = pr.left + pr.width * 0.50f;
+            float starStep = 18.0f;
+            for (int s = 0; s < 3; s++)
+            {
+                drawMiniStar(window, starStart + (float)s * starStep, stY, 7.2f, s < stars);
+            }
+        }
+        else
+        {
+            float pillW = pr.width * 0.54f;
+            float pillH = 18.0f;
+            sf::RectangleShape pill(sf::Vector2f(pillW, pillH));
+            pill.setOrigin(pillW / 2.0f, pillH / 2.0f);
+            pill.setPosition(cx, stY);
+            pill.setFillColor((st == STOP_AVAILABLE) ? statusCol : sf::Color(44, 44, 50));
+            pill.setOutlineThickness(1.0f);
+            pill.setOutlineColor(statusCol);
+            window.draw(pill);
+
+            sf::Text bTxt;
+            bTxt.setFont(font);
+            bTxt.setString(statusBadge);
+            bTxt.setCharacterSize(13);
+            bTxt.setLetterSpacing(2.0f);
+            bTxt.setFillColor((st == STOP_AVAILABLE) ? sf::Color(14, 10, 8) : sf::Color(180, 180, 186));
+            centerText(bTxt, cx, stY);
+            window.draw(bTxt);
+        }
+    }
+
+    // 6. Fixed UI layer on top (does not scroll)
+    sf::RectangleShape header(sf::Vector2f(windowW, topBarH));
+    header.setPosition(0.0f, 0.0f);
+    header.setFillColor(sf::Color(10, 5, 7, 232));
     header.setOutlineThickness(1.8f);
     header.setOutlineColor(sf::Color(226, 30, 24, 195));
     window.draw(header);
 
-    sf::Text title;
-    title.setFont(font);
-    title.setString("CAMPAIGN MAP  |  ESCAPE ROUTE: VAULT DISTRICT TO AIRFIELD");
-    unsigned int tSize = (unsigned int)(topH * 0.42f);
-    if (tSize < 22) tSize = 22;
-    if (tSize > 36) tSize = 36;
-    title.setCharacterSize(tSize);
-    title.setLetterSpacing(3.5f);
-    title.setFillColor(sf::Color(246, 240, 234));
-    centerText(title, windowW / 2.0f, windowH * 0.02f + (topH * 0.82f) * 0.36f);
-    window.draw(title);
+    sf::Text hdrTitle;
+    hdrTitle.setFont(font);
+    hdrTitle.setString("CAMPAIGN MAP  |  ESCAPE ROUTE: VAULT DISTRICT TO AIRFIELD");
+    unsigned int hSize = (unsigned int)(topBarH * 0.42f);
+    if (hSize < 22) hSize = 22;
+    if (hSize > 34) hSize = 34;
+    hdrTitle.setCharacterSize(hSize);
+    hdrTitle.setLetterSpacing(3.5f);
+    hdrTitle.setFillColor(sf::Color(246, 240, 234));
+    centerText(hdrTitle, windowW / 2.0f, topBarH * 0.34f);
+    window.draw(hdrTitle);
 
-    sf::Text sub;
-    sub.setFont(font);
-    sub.setString("SELECT AN AVAILABLE DISTRICT STOP TO LAUNCH THE MISSION");
-    unsigned int sSize = (unsigned int)(topH * 0.24f);
+    sf::Text hdrSub;
+    hdrSub.setFont(font);
+    hdrSub.setString("SCROLL TO FOLLOW THE ROUTE - CLICK AN AVAILABLE STOP TO START THE MISSION");
+    unsigned int sSize = (unsigned int)(topBarH * 0.24f);
     if (sSize < 14) sSize = 14;
     if (sSize > 20) sSize = 20;
-    sub.setCharacterSize(sSize);
-    sub.setLetterSpacing(3.0f);
-    sub.setFillColor(sf::Color(226, 30, 24));
-    centerText(sub, windowW / 2.0f, windowH * 0.02f + (topH * 0.82f) * 0.76f);
-    window.draw(sub);
+    hdrSub.setCharacterSize(sSize);
+    hdrSub.setLetterSpacing(2.6f);
+    hdrSub.setFillColor(sf::Color(226, 30, 24));
+    centerText(hdrSub, windowW / 2.0f, topBarH * 0.74f);
+    window.draw(hdrSub);
 
-    // 5 Act district zone columns ("ACT 1" to "ACT 5")
-    float colGap = mapW * 0.015f;
-    float colW = (mapW - 4.0f * colGap) / 5.0f;
+    // Fixed bottom bar with BACK TO MENU and legend
+    sf::RectangleShape footer(sf::Vector2f(windowW, botBarH));
+    footer.setPosition(0.0f, windowH - botBarH);
+    footer.setFillColor(sf::Color(10, 5, 7, 232));
+    footer.setOutlineThickness(1.8f);
+    footer.setOutlineColor(sf::Color(226, 30, 24, 195));
+    window.draw(footer);
 
-    for (int a = 0; a < 5; a++)
-    {
-        float colX = marginX + (float)a * (colW + colGap);
-        sf::RectangleShape zone(sf::Vector2f(colW, mapH));
-        zone.setPosition(colX, mapTop);
-        zone.setFillColor(sf::Color(10, 6, 8, 175));
-        zone.setOutlineThickness(1.4f);
-        zone.setOutlineColor((a == 0) ? sf::Color(226, 30, 24, 195) : sf::Color(130, 22, 26, 130));
-        window.draw(zone);
-
-        // Act header strip
-        float actHdrH = mapH * 0.095f;
-        sf::RectangleShape actHdr(sf::Vector2f(colW, actHdrH));
-        actHdr.setPosition(colX, mapTop);
-        actHdr.setFillColor((a == 0) ? sf::Color(125, 12, 16, 220) : sf::Color(28, 10, 14, 215));
-        window.draw(actHdr);
-
-        sf::Text actText;
-        actText.setFont(font);
-        actText.setString("ACT " + to_string(a + 1));
-        unsigned int aSize = (unsigned int)(actHdrH * 0.62f);
-        if (aSize < 16) aSize = 16;
-        if (aSize > 26) aSize = 26;
-        actText.setCharacterSize(aSize);
-        actText.setLetterSpacing(3.5f);
-        actText.setFillColor(sf::Color(246, 240, 234));
-        centerText(actText, colX + colW / 2.0f, mapTop + actHdrH / 2.0f);
-        window.draw(actText);
-    }
-
-    // Origin & destination markers
-    sf::Text startLbl;
-    startLbl.setFont(font);
-    startLbl.setString("START: VAULT DISTRICT");
-    startLbl.setCharacterSize(16);
-    startLbl.setLetterSpacing(2.0f);
-    startLbl.setFillColor(sf::Color(250, 208, 72));
-    startLbl.setPosition(marginX + 10.0f, mapBot - 26.0f);
-    window.draw(startLbl);
-
-    sf::Text endLbl;
-    endLbl.setFont(font);
-    endLbl.setString("GOAL: AIRFIELD");
-    endLbl.setCharacterSize(16);
-    endLbl.setLetterSpacing(2.0f);
-    endLbl.setFillColor(sf::Color(226, 30, 24));
-    sf::FloatRect eb = endLbl.getLocalBounds();
-    endLbl.setPosition(marginX + mapW - eb.width - 14.0f, mapBot - 26.0f);
-    window.draw(endLbl);
-
-    // Draw connected street path between consecutive stops (0 -> 1 -> ... -> 9)
-    if (stopPositions != nullptr)
-    {
-        for (int i = 0; i < stopCount - 1; i++)
-        {
-            bool segUnlocked = (getStopStatus(i) == STOP_COMPLETED);
-            drawStreetSegment(window, stopPositions[i], stopPositions[i + 1], segUnlocked);
-        }
-    }
-
-    // Draw the 10 level stops with status + second cues
-    if (stopCards != nullptr && stopPositions != nullptr)
-    {
-        for (int i = 0; i < stopCount; i++)
-        {
-            sf::Vector2f pos = stopPositions[i];
-            sf::RectangleShape card = stopCards[i];
-            float cw = card.getSize().x;
-            float ch = card.getSize().y;
-            int st = getStopStatus(i);
-            int starsEarned = getStopStars(i);
-            bool isHov = (i == hoveredStop) && (st == STOP_AVAILABLE || st == STOP_COMPLETED);
-
-            sf::Color fillCol(28, 28, 32, 230);
-            sf::Color outCol(115, 118, 124, 195);
-            float outThick = 1.6f;
-            string badgeText = "LOCKED";
-            sf::Color badgeCol(115, 118, 124);
-
-            if (st == STOP_AVAILABLE)
-            {
-                fillCol = isHov ? sf::Color(68, 48, 14, 242) : sf::Color(36, 24, 10, 238);
-                outCol = sf::Color(255, 212, 72);
-                outThick = isHov ? 3.4f : 2.6f;
-                badgeText = "AVAILABLE";
-                badgeCol = sf::Color(255, 212, 72);
-
-                // Second-cue outer gold outline ring for AVAILABLE stops
-                sf::RectangleShape outerFrame(sf::Vector2f(cw + 8.0f, ch + 8.0f));
-                outerFrame.setOrigin((cw + 8.0f) / 2.0f, (ch + 8.0f) / 2.0f);
-                outerFrame.setPosition(pos);
-                outerFrame.setFillColor(sf::Color::Transparent);
-                outerFrame.setOutlineThickness(1.4f);
-                outerFrame.setOutlineColor(sf::Color(255, 212, 72, 165));
-                window.draw(outerFrame);
-            }
-            else if (st == STOP_COMPLETED)
-            {
-                fillCol = isHov ? sf::Color(24, 88, 48, 242) : sf::Color(16, 58, 34, 238);
-                outCol = sf::Color(92, 235, 132);
-                outThick = isHov ? 3.2f : 2.4f;
-                badgeText = "OK";
-                badgeCol = sf::Color(92, 235, 132);
-            }
-
-            card.setFillColor(fillCol);
-            card.setOutlineThickness(outThick);
-            card.setOutlineColor(outCol);
-            window.draw(card);
-
-            // Level number (e.g., "1.1")
-            sf::Text codeTxt;
-            codeTxt.setFont(font);
-            codeTxt.setString("LEVEL " + stopCodes[i]);
-            unsigned int cSize = (unsigned int)(ch * 0.24f);
-            if (cSize < 15) cSize = 15;
-            if (cSize > 24) cSize = 24;
-            codeTxt.setCharacterSize(cSize);
-            codeTxt.setLetterSpacing(2.5f);
-            codeTxt.setFillColor((st == STOP_LOCKED) ? sf::Color(155, 155, 160) : sf::Color(250, 244, 238));
-            centerText(codeTxt, pos.x, pos.y - ch * 0.28f);
-            window.draw(codeTxt);
-
-            // Mission title from manual Section 3
-            sf::Text titleTxt;
-            titleTxt.setFont(font);
-            titleTxt.setString(stopTitles[i]);
-            unsigned int mSize = (unsigned int)(ch * 0.20f);
-            if (mSize < 13) mSize = 13;
-            if (mSize > 20) mSize = 20;
-            titleTxt.setCharacterSize(mSize);
-            titleTxt.setLetterSpacing(1.2f);
-            titleTxt.setFillColor((st == STOP_LOCKED) ? sf::Color(135, 135, 140) : sf::Color(238, 230, 222));
-
-            sf::FloatRect tb = titleTxt.getLocalBounds();
-            if (tb.width > cw - 14.0f && tb.width > 1.0f)
-            {
-                unsigned int shrunk = (unsigned int)((float)mSize * ((cw - 14.0f) / tb.width));
-                if (shrunk < 11) shrunk = 11;
-                titleTxt.setCharacterSize(shrunk);
-            }
-            centerText(titleTxt, pos.x, pos.y + ch * 0.02f);
-            window.draw(titleTxt);
-
-            // Status second-cue pill at bottom of card (and stars if COMPLETED)
-            if (st == STOP_COMPLETED)
-            {
-                sf::Text okTxt;
-                okTxt.setFont(font);
-                okTxt.setString("OK");
-                okTxt.setCharacterSize(14);
-                okTxt.setLetterSpacing(1.5f);
-                okTxt.setFillColor(sf::Color(10, 14, 12));
-
-                float pillW = 34.0f;
-                float pillH = 20.0f;
-                float pillX = pos.x - cw * 0.27f;
-                float pillY = pos.y + ch * 0.30f;
-
-                sf::RectangleShape pill(sf::Vector2f(pillW, pillH));
-                pill.setOrigin(pillW / 2.0f, pillH / 2.0f);
-                pill.setPosition(pillX, pillY);
-                pill.setFillColor(badgeCol);
-                window.draw(pill);
-                centerText(okTxt, pillX, pillY);
-                window.draw(okTxt);
-
-                // Stars earned
-                float starStart = pos.x + cw * 0.04f;
-                float starStep = 18.0f;
-                for (int s = 0; s < 3; s++)
-                {
-                    drawMiniStar(window, starStart + (float)s * starStep, pillY, 7.5f, s < starsEarned);
-                }
-            }
-            else
-            {
-                float pillW = cw * 0.56f;
-                float pillH = ch * 0.21f;
-                if (pillH < 18.0f) pillH = 18.0f;
-                float pillY = pos.y + ch * 0.30f;
-
-                sf::RectangleShape pill(sf::Vector2f(pillW, pillH));
-                pill.setOrigin(pillW / 2.0f, pillH / 2.0f);
-                pill.setPosition(pos.x, pillY);
-                pill.setFillColor((st == STOP_AVAILABLE) ? badgeCol : sf::Color(48, 48, 54));
-                pill.setOutlineThickness(1.0f);
-                pill.setOutlineColor(badgeCol);
-                window.draw(pill);
-
-                sf::Text bTxt;
-                bTxt.setFont(font);
-                bTxt.setString(badgeText);
-                unsigned int bSize = (unsigned int)(pillH * 0.68f);
-                if (bSize < 12) bSize = 12;
-                bTxt.setCharacterSize(bSize);
-                bTxt.setLetterSpacing(2.0f);
-                bTxt.setFillColor((st == STOP_AVAILABLE) ? sf::Color(14, 10, 8) : sf::Color(185, 185, 190));
-                centerText(bTxt, pos.x, pillY);
-                window.draw(bTxt);
-            }
-        }
-    }
-
-    // Legend strip in bottom bar (right of Back button)
+    float marginX = windowW * 0.022f;
     sf::Text legend;
     legend.setFont(font);
-    legend.setString("LEGEND:   [AVAILABLE] GOLD + OUTLINE   |   [OK] GREEN + STARS   |   [LOCKED] GREY");
-    unsigned int lSize = (unsigned int)(botH * 0.30f);
+    legend.setString("[AVAILABLE] GOLD + OUTLINE | [OK] GREEN + STARS | [LOCKED] GREY");
+    unsigned int lSize = (unsigned int)(botBarH * 0.34f);
     if (lSize < 14) lSize = 14;
     if (lSize > 20) lSize = 20;
     legend.setCharacterSize(lSize);
     legend.setLetterSpacing(2.0f);
-    legend.setFillColor(sf::Color(205, 195, 190));
+    legend.setFillColor(sf::Color(215, 205, 200));
     sf::FloatRect lb = legend.getLocalBounds();
     legend.setOrigin(lb.left + lb.width, lb.top + lb.height / 2.0f);
-    legend.setPosition(windowW - marginX, backButton.getPosition().y + backButton.getSize().y / 2.0f);
+    legend.setPosition(windowW - marginX, windowH - botBarH / 2.0f);
     window.draw(legend);
 
     // Back button

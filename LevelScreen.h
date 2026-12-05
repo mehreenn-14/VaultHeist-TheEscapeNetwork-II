@@ -5,6 +5,8 @@
 #include "LevelManager.h"
 #include "level1_1.h"
 #include "Level1_2.h"
+#include "Level2_1.h"
+#include "Level2_2.h"
 #include "GraphRenderer.h"
 #include "RepresentationViewer.h"
 #include "QuestionBox.h"
@@ -51,14 +53,19 @@ private:
 
     // Borrowed pointers (owned by caller / LevelManager)
     LevelData* levelData;
+    LevelData* levelDataTrap;
     Level1_1* logic;
     Level1_2* logic12;
+    Level2_1* logic21;
+    Level2_2* logic22;
+    Graph* lastRenderedGraph22;
     int currentLevelKind;
 
     // Layout boxes
     float topBarX, topBarY, topBarW, topBarH;
     float phaseBarX, phaseBarY, phaseBarW, phaseBarH;
     float statePanelX, statePanelY, statePanelW, statePanelH;
+    float rightFullX, rightFullY, rightFullW, rightFullH;
     float botBarX, botBarY, botBarW, botBarH;
 
     // Level 1.2 state panel controls
@@ -77,6 +84,25 @@ private:
     int feedbackState12;
     string feedbackMessage12;
 
+    // Level 2.2 decision buttons (RELAX / SKIP and YES / NO)
+    sf::RectangleShape relaxButton22;
+    sf::Text relaxButtonText22;
+    bool relaxHovered22;
+
+    sf::RectangleShape skipButton22;
+    sf::Text skipButtonText22;
+    bool skipHovered22;
+
+    sf::RectangleShape yesButton22;
+    sf::Text yesButtonText22;
+    bool yesHovered22;
+
+    sf::RectangleShape noButton22;
+    sf::Text noButtonText22;
+    bool noHovered22;
+
+    int feedbackState2;
+
     int action;
     bool hasError;
     string errorMessage;
@@ -92,13 +118,22 @@ private:
     void fitBackground();
     void setupLayout();
     void updateControlButtons12();
+    void updateControlButtons21();
+    void updateControlButtons22();
     void centerText(sf::Text& text, float x, float y) const;
+    void drawFittedText(sf::RenderWindow& window, string text, float cx, float cy, float maxW, unsigned int baseSize, sf::Color color) const;
     void drawWrappedText(sf::RenderWindow& window, string text, float x, float y, float maxW, unsigned int charSize, sf::Color color, float& outBottomY) const;
     void syncVisuals();
     void syncVisuals12();
+    void syncVisuals21();
+    void syncVisuals22();
     void drawTopBar(sf::RenderWindow& window) const;
     void drawPhaseBanner12(sf::RenderWindow& window) const;
+    void drawPhaseBanner21(sf::RenderWindow& window) const;
+    void drawPhaseBanner22(sf::RenderWindow& window) const;
     void drawStatePanel12(sf::RenderWindow& window) const;
+    void drawStatePanel21(sf::RenderWindow& window) const;
+    void drawStatePanel22(sf::RenderWindow& window) const;
     void drawBottomBar(sf::RenderWindow& window) const;
     void drawErrorOverlay(sf::RenderWindow& window) const;
 
@@ -123,6 +158,8 @@ public:
     bool load();
     void startLevel(LevelData* newData, Level1_1* newLogic);
     void startLevel(LevelData* newData, Level1_2* newLogic);
+    void startLevel(LevelData* newData, Level2_1* newLogic);
+    void startLevel(LevelData* newDataRoundA, LevelData* newDataRoundB, Level2_2* newLogic);
     void showError(string newErrorMessage);
 
     void handleEvent(const sf::Event& event, const sf::RenderWindow& window);

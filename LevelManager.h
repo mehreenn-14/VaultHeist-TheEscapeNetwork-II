@@ -13,6 +13,8 @@ const int Q_CHOICE = 3;
 // Level kind codes (plain const int, no enums)
 const int LEVEL_QUIZ = 0;
 const int LEVEL_TRAVERSAL = 1;
+const int LEVEL_DIJKSTRA = 2;
+const int LEVEL_BELLMAN = 3;
 
 struct Question
 {
@@ -75,6 +77,18 @@ private:
     int* expectedCycleEdges;
     int expectedCycleEdgesCount;
 
+    // Shortest-path level fields (Levels 2.1 Dijkstra and 2.2 Bellman-Ford)
+    int source;
+    int target;
+    int mistakePenalty;
+    int* expectedDist;
+    int expectedDistCount;
+    int expectedOptimalCost;
+    int* expectedOptimalPath;
+    int expectedOptimalPathCount;
+    bool expectedNegativeCycle;
+    string trapFile;
+
     void initEmpty();
     void clear();
     void copyFrom(const LevelData& other);
@@ -107,6 +121,14 @@ public:
     void setExpectedDfs(const int* newOrder, int newOrderCount, const int* newParent, int newParentCount);
     void setExpectedComponentId(const int* newCompId, int newCount);
     void setExpectedCycle(bool newHasCycle, const int* newCycleEdges, int newCycleEdgeCount);
+    void setSource(int newSource);
+    void setTarget(int newTarget);
+    void setMistakePenalty(int newPenalty);
+    void setExpectedDist(const int* newDist, int newCount);
+    void setExpectedOptimalCost(int newCost);
+    void setExpectedOptimalPath(const int* newPath, int newCount);
+    void setExpectedNegativeCycle(bool newFlag);
+    void setTrapFile(string newTrapFile);
 
     string getId() const;
     string getTitle() const;
@@ -134,6 +156,16 @@ public:
     bool getExpectedHasCycle() const;
     const int* getExpectedCycleEdges() const;
     int getExpectedCycleEdgesCount() const;
+    int getSource() const;
+    int getTarget() const;
+    int getMistakePenalty() const;
+    const int* getExpectedDist() const;
+    int getExpectedDistCount() const;
+    int getExpectedOptimalCost() const;
+    const int* getExpectedOptimalPath() const;
+    int getExpectedOptimalPathCount() const;
+    bool getExpectedNegativeCycle() const;
+    string getTrapFile() const;
 };
 
 class LevelManager

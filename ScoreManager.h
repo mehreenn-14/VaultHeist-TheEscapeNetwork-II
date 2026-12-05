@@ -39,9 +39,13 @@ public:
 
     void startAttempt(int newMaxHeat);
     void addMistake();
+    void addMistake(int penalty);
+    void addHeat(int amount);
     void markHelpUsed();
     bool isBudgetExhausted() const;
     int calculateStars(bool levelWon) const;
+    int calculateRouteHeatCapacity(int optimalCost) const;
+    int calculateRouteStars(int routeCost, int optimalCost, bool levelWon) const;
 
     void markLevelCompleted(int levelIndex, int stars);
     bool isLevelCompleted(int levelIndex) const;

@@ -123,6 +123,16 @@ void LevelData::initEmpty()
     expectedHasCycle = false;
     expectedCycleEdges = nullptr;
     expectedCycleEdgesCount = 0;
+    source = 0;
+    target = -1;
+    mistakePenalty = 1;
+    expectedDist = nullptr;
+    expectedDistCount = 0;
+    expectedOptimalCost = 0;
+    expectedOptimalPath = nullptr;
+    expectedOptimalPathCount = 0;
+    expectedNegativeCycle = false;
+    trapFile = "";
 }
 
 void LevelData::clear()
@@ -159,6 +169,21 @@ void LevelData::clear()
     expectedCycleEdgesCount = 0;
 
     expectedHasCycle = false;
+
+    delete[] expectedDist;
+    expectedDist = nullptr;
+    expectedDistCount = 0;
+
+    delete[] expectedOptimalPath;
+    expectedOptimalPath = nullptr;
+    expectedOptimalPathCount = 0;
+
+    source = 0;
+    target = -1;
+    mistakePenalty = 1;
+    expectedOptimalCost = 0;
+    expectedNegativeCycle = false;
+    trapFile = "";
 }
 
 void LevelData::copyIntArray(int*& dest, int& destCount, const int* src, int srcCount)
@@ -220,6 +245,15 @@ void LevelData::copyFrom(const LevelData& other)
     copyIntArray(expectedDfsParent, expectedDfsParentCount, other.expectedDfsParent, other.expectedDfsParentCount);
     copyIntArray(expectedComponentId, expectedComponentIdCount, other.expectedComponentId, other.expectedComponentIdCount);
     copyIntArray(expectedCycleEdges, expectedCycleEdgesCount, other.expectedCycleEdges, other.expectedCycleEdgesCount);
+
+    source = other.source;
+    target = other.target;
+    mistakePenalty = other.mistakePenalty;
+    expectedOptimalCost = other.expectedOptimalCost;
+    expectedNegativeCycle = other.expectedNegativeCycle;
+    trapFile = other.trapFile;
+    copyIntArray(expectedDist, expectedDistCount, other.expectedDist, other.expectedDistCount);
+    copyIntArray(expectedOptimalPath, expectedOptimalPathCount, other.expectedOptimalPath, other.expectedOptimalPathCount);
 }
 
 LevelData& LevelData::operator=(const LevelData& other)
@@ -315,6 +349,46 @@ void LevelData::setExpectedCycle(bool newHasCycle, const int* newCycleEdges, int
 {
     expectedHasCycle = newHasCycle;
     copyIntArray(expectedCycleEdges, expectedCycleEdgesCount, newCycleEdges, newCycleEdgeCount);
+}
+
+void LevelData::setSource(int newSource)
+{
+    source = newSource;
+}
+
+void LevelData::setTarget(int newTarget)
+{
+    target = newTarget;
+}
+
+void LevelData::setMistakePenalty(int newPenalty)
+{
+    mistakePenalty = newPenalty;
+}
+
+void LevelData::setExpectedDist(const int* newDist, int newCount)
+{
+    copyIntArray(expectedDist, expectedDistCount, newDist, newCount);
+}
+
+void LevelData::setExpectedOptimalCost(int newCost)
+{
+    expectedOptimalCost = newCost;
+}
+
+void LevelData::setExpectedOptimalPath(const int* newPath, int newCount)
+{
+    copyIntArray(expectedOptimalPath, expectedOptimalPathCount, newPath, newCount);
+}
+
+void LevelData::setExpectedNegativeCycle(bool newFlag)
+{
+    expectedNegativeCycle = newFlag;
+}
+
+void LevelData::setTrapFile(string newTrapFile)
+{
+    trapFile = newTrapFile;
 }
 
 string LevelData::getId() const
@@ -442,6 +516,56 @@ int LevelData::getExpectedCycleEdgesCount() const
     return expectedCycleEdgesCount;
 }
 
+int LevelData::getSource() const
+{
+    return source;
+}
+
+int LevelData::getTarget() const
+{
+    return target;
+}
+
+int LevelData::getMistakePenalty() const
+{
+    return mistakePenalty;
+}
+
+const int* LevelData::getExpectedDist() const
+{
+    return expectedDist;
+}
+
+int LevelData::getExpectedDistCount() const
+{
+    return expectedDistCount;
+}
+
+int LevelData::getExpectedOptimalCost() const
+{
+    return expectedOptimalCost;
+}
+
+const int* LevelData::getExpectedOptimalPath() const
+{
+    return expectedOptimalPath;
+}
+
+int LevelData::getExpectedOptimalPathCount() const
+{
+    return expectedOptimalPathCount;
+}
+
+bool LevelData::getExpectedNegativeCycle() const
+{
+    return expectedNegativeCycle;
+}
+
+string LevelData::getTrapFile() const
+{
+    return trapFile;
+}
+
 // ===================== LevelManager =====================
 
 void LevelManager::copyFrom(const LevelManager& other)
@@ -502,8 +626,7 @@ LevelData* LevelManager::loadLevel(string path)
 
     if (!reader.readString("id", 0, fullEnd, levelId) ||
         !reader.readString("title", 0, fullEnd, levelTitle) ||
-        !reader.readString("objective", 0, fullEnd, levelObj) ||
-        !reader.readInt("maxHeat", 0, fullEnd, levelMaxHeat))
+        !reader.readString("objective", 0, fullEnd, levelObj))
     {
         cout << "LevelManager error: missing top-level metadata in " << path << endl;
         return nullptr;
@@ -526,6 +649,16 @@ LevelData* LevelManager::loadLevel(string path)
     int qBegin = 0, qEnd = 0;
     bool hasQuestions = reader.getArrayRange("questions", 0, fullEnd, qBegin, qEnd);
 
+    int levelKind = hasQuestions ? LEVEL_QUIZ : LEVEL_TRAVERSAL;
+    reader.readInt("kind", 0, fullEnd, levelKind);
+
+    bool hasMaxHeat = reader.readInt("maxHeat", 0, fullEnd, levelMaxHeat);
+    if (!hasMaxHeat && levelKind != LEVEL_DIJKSTRA)
+    {
+        cout << "LevelManager error: missing maxHeat in " << path << endl;
+        return nullptr;
+    }
+
     int vCount = reader.countObjects(vBegin, vEnd);
     int eCount = reader.countObjects(eBegin, eEnd);
     if (vCount <= 0 || eCount < 0)
@@ -535,8 +668,13 @@ LevelData* LevelManager::loadLevel(string path)
     }
 
     int qCount = 0;
-    if (hasQuestions)
+    if (levelKind == LEVEL_QUIZ)
     {
+        if (!hasQuestions)
+        {
+            cout << "LevelManager error: missing questions array in " << path << endl;
+            return nullptr;
+        }
         qCount = reader.countObjects(qBegin, qEnd);
         if (qCount <= 0)
         {
@@ -547,6 +685,7 @@ LevelData* LevelManager::loadLevel(string path)
 
     LevelData* level = new LevelData();
     level->setMeta(levelId, levelTitle, levelObj, levelAct, levelMaxHeat);
+    level->setLevelKind(levelKind);
     level->setShowWeights(levelShowWeights);
 
     Graph* graph = new Graph(vCount, eCount);
@@ -588,7 +727,7 @@ LevelData* LevelManager::loadLevel(string path)
         return nullptr;
     }
 
-    // Fill edges
+    // Fill edges (negative street costs are allowed only for Bellman-Ford levels)
     pos = eBegin + 1;
     int loadedEdges = 0;
     while (reader.nextObject(pos, eEnd, objBegin, objEnd))
@@ -604,6 +743,12 @@ LevelData* LevelManager::loadLevel(string path)
             !reader.readBool("directed", objBegin, objEnd, directed))
         {
             cout << "LevelManager error: malformed edge entry in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        if (weight < 0 && levelKind != LEVEL_BELLMAN)
+        {
+            cout << "LevelManager error: negative street cost only allowed in Bellman-Ford levels in " << path << endl;
             delete level;
             return nullptr;
         }
@@ -624,7 +769,7 @@ LevelData* LevelManager::loadLevel(string path)
         return nullptr;
     }
 
-    if (hasQuestions)
+    if (levelKind == LEVEL_QUIZ)
     {
         level->setLevelKind(LEVEL_QUIZ);
 
@@ -732,7 +877,7 @@ LevelData* LevelManager::loadLevel(string path)
             return nullptr;
         }
     }
-    else
+    else if (levelKind == LEVEL_TRAVERSAL)
     {
         level->setLevelKind(LEVEL_TRAVERSAL);
 
@@ -792,6 +937,112 @@ LevelData* LevelManager::loadLevel(string path)
         delete[] dfsParent;
         delete[] compId;
         delete[] cycEdges;
+    }
+    else if (levelKind == LEVEL_DIJKSTRA)
+    {
+        level->setLevelKind(LEVEL_DIJKSTRA);
+
+        int src = 0;
+        int tgt = -1;
+        int penalty = 2;
+        int optCost = 0;
+        if (!reader.readInt("source", 0, fullEnd, src) ||
+            !reader.readInt("target", 0, fullEnd, tgt) ||
+            !reader.readInt("expectedOptimalCost", 0, fullEnd, optCost))
+        {
+            cout << "LevelManager error: missing Dijkstra metadata in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        reader.readInt("mistakePenalty", 0, fullEnd, penalty);
+
+        if (!graph->hasVertex(src) || !graph->hasVertex(tgt))
+        {
+            cout << "LevelManager error: source or target out of range in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+
+        int expDistCount = -1;
+        int* expDist = reader.readIntArray("expectedDist", 0, fullEnd, expDistCount);
+        int expPathCount = -1;
+        int* expPath = reader.readIntArray("expectedOptimalPath", 0, fullEnd, expPathCount);
+
+        if (expDistCount != vCount || expPathCount <= 0)
+        {
+            delete[] expDist;
+            delete[] expPath;
+            cout << "LevelManager error: missing or malformed Dijkstra expected arrays in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+
+        level->setSource(src);
+        level->setTarget(tgt);
+        level->setMistakePenalty(penalty);
+        level->setExpectedDist(expDist, expDistCount);
+        level->setExpectedOptimalCost(optCost);
+        level->setExpectedOptimalPath(expPath, expPathCount);
+        if (!hasMaxHeat)
+        {
+            int computedHeat = ((3 * optCost + 1) / 2) + 2;
+            level->setMeta(levelId, levelTitle, levelObj, levelAct, computedHeat);
+        }
+
+        delete[] expDist;
+        delete[] expPath;
+    }
+    else if (levelKind == LEVEL_BELLMAN)
+    {
+        level->setLevelKind(LEVEL_BELLMAN);
+
+        int src = 0;
+        int penalty = 1;
+        bool expNegCyc = false;
+        if (!reader.readInt("source", 0, fullEnd, src) ||
+            !reader.readBool("expectedNegativeCycle", 0, fullEnd, expNegCyc))
+        {
+            cout << "LevelManager error: missing Bellman-Ford metadata in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        reader.readInt("mistakePenalty", 0, fullEnd, penalty);
+
+        if (!graph->hasVertex(src))
+        {
+            cout << "LevelManager error: source out of range in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+
+        string trapPath = "";
+        reader.readString("trapFile", 0, fullEnd, trapPath);
+
+        int expDistCount = -1;
+        int* expDist = reader.readIntArray("expectedDist", 0, fullEnd, expDistCount);
+        if (!expNegCyc && expDistCount != vCount)
+        {
+            delete[] expDist;
+            cout << "LevelManager error: missing or malformed expectedDist for Bellman-Ford round in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+
+        level->setSource(src);
+        level->setMistakePenalty(penalty);
+        level->setExpectedNegativeCycle(expNegCyc);
+        level->setTrapFile(trapPath);
+        if (expDist != nullptr && expDistCount > 0)
+        {
+            level->setExpectedDist(expDist, expDistCount);
+        }
+        delete[] expDist;
+    }
+    else
+    {
+        cout << "LevelManager error: unknown level kind in " << path << endl;
+        delete level;
+        return nullptr;
     }
 
     currentLevel = level;

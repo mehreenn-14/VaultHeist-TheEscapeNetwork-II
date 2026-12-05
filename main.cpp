@@ -9,6 +9,8 @@
 #include "Validator.h"
 #include "level1_1.h"
 #include "Level1_2.h"
+#include "Level2_1.h"
+#include "Level2_2.h"
 using namespace std;
 
 const int SCREEN_STARTUP = 0;
@@ -42,10 +44,15 @@ int main()
     campaign.setScoreManager(&scoreManager);
 
     LevelManager levelManager;
+    LevelManager trapLevelManager;
     Level1_1 level11Logic;
     level11Logic.setScoreManager(&scoreManager);
     Level1_2 level12Logic;
     level12Logic.setScoreManager(&scoreManager);
+    Level2_1 level21Logic;
+    level21Logic.setScoreManager(&scoreManager);
+    Level2_2 level22Logic;
+    level22Logic.setScoreManager(&scoreManager);
     Validator validator;
 
     int currentScreen = SCREEN_STARTUP;
@@ -93,6 +100,7 @@ int main()
             {
                 menu.resetResult();
                 campaign.resetAction();
+                campaign.focusActiveStop();
                 currentScreen = SCREEN_CAMPAIGN;
             }
             else if (menu.getResult() == MENU_EXIT)
@@ -152,6 +160,62 @@ int main()
                     activeLevelIndex = 1;
                     currentScreen = SCREEN_LEVEL;
                 }
+                else if (selectedIdx == 2)
+                {
+                    LevelData* data = levelManager.loadLevel("levels/level_2_1.json");
+                    string errorReason = "";
+                    if (data == nullptr)
+                    {
+                        levelScreen.showError("Could not load levels/level_2_1.json.");
+                    }
+                    else if (!validator.validateLevel(data, errorReason))
+                    {
+                        levelScreen.showError(errorReason);
+                    }
+                    else
+                    {
+                        levelScreen.startLevel(data, &level21Logic);
+                    }
+                    activeLevelIndex = 2;
+                    currentScreen = SCREEN_LEVEL;
+                }
+                else if (selectedIdx == 3)
+                {
+                    LevelData* dataA = levelManager.loadLevel("levels/level_2_2.json");
+                    LevelData* dataB = nullptr;
+                    string errorReason = "";
+                    if (dataA == nullptr)
+                    {
+                        levelScreen.showError("Could not load levels/level_2_2.json.");
+                    }
+                    else
+                    {
+                        string trapPath = dataA->getTrapFile();
+                        if (trapPath == "")
+                        {
+                            trapPath = "levels/level_2_2_trap.json";
+                        }
+                        dataB = trapLevelManager.loadLevel(trapPath);
+                        if (dataB == nullptr)
+                        {
+                            levelScreen.showError("Could not load " + trapPath + ".");
+                        }
+                        else if (!validator.validateLevel(dataA, errorReason))
+                        {
+                            levelScreen.showError(errorReason);
+                        }
+                        else if (!validator.validateLevel(dataB, errorReason))
+                        {
+                            levelScreen.showError(errorReason);
+                        }
+                        else
+                        {
+                            levelScreen.startLevel(dataA, dataB, &level22Logic);
+                        }
+                    }
+                    activeLevelIndex = 3;
+                    currentScreen = SCREEN_LEVEL;
+                }
             }
         }
         else if (currentScreen == SCREEN_LEVEL)
@@ -165,6 +229,7 @@ int main()
                 }
                 activeLevelIndex = -1;
                 levelScreen.resetAction();
+                campaign.focusActiveStop();
                 currentScreen = SCREEN_CAMPAIGN;
             }
         }
