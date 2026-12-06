@@ -1,0 +1,22 @@
+{
+  "id": "4.2b",
+  "title": "Crew Assignment (Trap)",
+  "act": 4,
+  "kind": 7,
+  "objective": "Detect the odd-cycle rivalry that makes 2-team assignment impossible.",
+  "maxHeat": 4,
+  "mistakePenalty": 1,
+  "showWeights": false,
+  "vertices": [
+    { "id": 0, "label": "Driver",      "x": 0.50, "y": 0.18 },
+    { "id": 1, "label": "Hacker",      "x": 0.20, "y": 0.78 },
+    { "id": 2, "label": "Safecracker", "x": 0.80, "y": 0.78 }
+  ],
+  "edges": [
+    { "id": 0, "from": 0, "to": 1, "weight": 1, "directed": false },
+    { "id": 1, "from": 1, "to": 2, "weight": 1, "directed": false },
+    { "id": 2, "from": 2, "to": 0, "weight": 1, "directed": false }
+  ],
+  "expectedIsBipartite": false,
+  "expectedBipartiteColors": []
+}

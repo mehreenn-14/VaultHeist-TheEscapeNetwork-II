@@ -1,6 +1,11 @@
 #include "ResultView.h"
 #include "Validator.h"
 #include "GraphAlgorithms.h"
+#include "StepLog.h"
+#include "kruskalandunionfind.h"
+#include "prim.h"
+#include "kahns_algorithm.h"
+#include "Bipartite_check.h"
 #include <cmath>
 using namespace std;
 
@@ -1072,6 +1077,341 @@ void ResultView::populate(const Level5_2* logic52)
     expLines[3] = won
         ? "All capacity, conservation, and max-flow = min-cut checks passed independently."
         : "Heat budget was exhausted. Press RETRY to try again.";
+
+    layoutButtons();
+}
+
+// build stats and answer review lines for level 3.1 result card
+void ResultView::populate(const KruskalGame* logic31)
+{
+    delete[] questionLines; questionLines = nullptr;
+    delete[] refLines; refLines = nullptr;
+    delete[] expLines; expLines = nullptr;
+    lineCount = 0;
+    hoveredButton = -1;
+
+    if (logic31 == nullptr || logic31->getData() == nullptr || logic31->getGraph() == nullptr) return;
+
+    LevelData* data = logic31->getData();
+    const Graph* graph = logic31->getGraph();
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    won = (logic31->getStatus() == STATUS_WON);
+    stars = logic31->getStars();
+    mistakes = logic31->getMistakes();
+    heat = logic31->getHeat();
+    maxHeat = logic31->getMaxHeat();
+    levelTitle = "LEVEL " + data->getId() + " - " + data->getTitle();
+
+    MSTResult kRes, pRes;
+    StepLog kLog, pLog;
+    runKruskal(*graph, kRes, kLog);
+    runPrim(*graph, 0, pRes, pLog);
+
+    int* chosenIds = new int[E > 0 ? E : 1];
+    int chosenCnt = 0;
+    string chosenStr = "";
+    for (int i = 0; i < E; i++)
+    {
+        if (logic31->isEdgeAccepted(i))
+        {
+            chosenIds[chosenCnt++] = i;
+            Edge e = graph->getEdge(i);
+            if (chosenStr != "") chosenStr += ", ";
+            chosenStr += graph->getVertex(e.from).label + "-" + graph->getVertex(e.to).label + " (w=" + to_string(e.weight) + ")";
+        }
+    }
+    if (chosenStr == "") chosenStr = "(none)";
+
+    string refStr = "";
+    for (int i = 0; i < kRes.edgeCount; i++)
+    {
+        Edge e = graph->getEdge(kRes.edgeIds[i]);
+        if (i > 0) refStr += ", ";
+        refStr += graph->getVertex(e.from).label + "-" + graph->getVertex(e.to).label + " (w=" + to_string(e.weight) + ")";
+    }
+
+    Validator validator;
+    string reason = "";
+    bool playerValid = validator.validateSpanningTree(const_cast<Graph*>(graph), chosenIds, chosenCnt, logic31->getTotalWeight(), reason);
+    bool agrees = validator.validateMSTAgreement(kRes, pRes);
+    delete[] chosenIds;
+
+    lineCount = 4;
+    questionLines = new string[lineCount];
+    refLines = new string[lineCount];
+    expLines = new string[lineCount];
+
+    questionLines[0] = "Kruskal + Union-Find Mission Summary:";
+    refLines[0] = "Mistakes: " + to_string(mistakes) + "   |   Heat: " + to_string(heat) + " / " + to_string(maxHeat) + "   |   Stars: " + to_string(stars) + " / 3";
+    expLines[0] = logic31->wasHelpUsed()
+        ? "RUN was used, so the best rating for this attempt is capped at 1 star."
+        : "Edges are sorted O(E log E) by merge sort; Union-Find accepts edges joining different sets.";
+
+    questionLines[1] = "Accepted MST Edges (" + to_string(chosenCnt) + " of " + to_string(V > 0 ? V - 1 : 0) + " edges):";
+    refLines[1] = "Your tree (weight " + to_string(logic31->getTotalWeight()) + "): " + chosenStr;
+    expLines[1] = "Reference MST (weight " + to_string(kRes.totalWeight) + "): " + refStr;
+
+    questionLines[2] = "Kruskal vs Prim Agreement Check:";
+    refLines[2] = "Kruskal weight: " + to_string(kRes.totalWeight) + "   |   Prim weight: " + to_string(pRes.totalWeight) + "   |   Match: " + string(agrees ? "YES" : "NO");
+    expLines[2] = "Union-Find rejects any edge whose endpoints already share the same root, preventing cycles.";
+
+    questionLines[3] = "Execution Evidence Validation:";
+    refLines[3] = "Validation: " + string(playerValid ? "Valid spanning tree (V-1 edges, connected & acyclic)" : "Incomplete / Invalid (" + reason + ")");
+    expLines[3] = won ? "All MST invariants and reference weight checks passed independently." : "Retry the mission to complete the MST within the heat budget.";
+
+    layoutButtons();
+}
+
+// build stats and answer review lines for level 3.2 result card
+void ResultView::populate(const PrimGame* logic32)
+{
+    delete[] questionLines; questionLines = nullptr;
+    delete[] refLines; refLines = nullptr;
+    delete[] expLines; expLines = nullptr;
+    lineCount = 0;
+    hoveredButton = -1;
+
+    if (logic32 == nullptr || logic32->getData() == nullptr || logic32->getGraph() == nullptr) return;
+
+    LevelData* data = logic32->getData();
+    const Graph* graph = logic32->getGraph();
+    int V = graph->getVertexCount();
+    int startV = logic32->getStartVertex();
+
+    won = (logic32->getStatus() == STATUS_WON);
+    stars = logic32->getStars();
+    mistakes = logic32->getMistakes();
+    heat = logic32->getHeat();
+    maxHeat = logic32->getMaxHeat();
+    levelTitle = "LEVEL " + data->getId() + " - " + data->getTitle();
+
+    MSTResult pRes, kRes;
+    StepLog pLog, kLog;
+    runPrim(*graph, startV, pRes, pLog);
+    runKruskal(*graph, kRes, kLog);
+
+    int chosenCnt = logic32->getAcceptedCount();
+    int* chosenIds = new int[chosenCnt > 0 ? chosenCnt : 1];
+    string chosenStr = "";
+    for (int i = 0; i < chosenCnt; i++)
+    {
+        int eid = logic32->getChosenEdge(i);
+        chosenIds[i] = eid;
+        Edge e = graph->getEdge(eid);
+        if (i > 0) chosenStr += ", ";
+        chosenStr += graph->getVertex(e.from).label + "-" + graph->getVertex(e.to).label + " (w=" + to_string(e.weight) + ")";
+    }
+    if (chosenStr == "") chosenStr = "(none)";
+
+    string refStr = "";
+    for (int i = 0; i < pRes.edgeCount; i++)
+    {
+        Edge e = graph->getEdge(pRes.edgeIds[i]);
+        if (i > 0) refStr += ", ";
+        refStr += graph->getVertex(e.from).label + "-" + graph->getVertex(e.to).label + " (w=" + to_string(e.weight) + ")";
+    }
+
+    Validator validator;
+    string reason = "";
+    bool playerValid = validator.validateSpanningTree(const_cast<Graph*>(graph), chosenIds, chosenCnt, logic32->getTotalWeight(), reason);
+    bool agrees = validator.validateMSTAgreement(pRes, kRes);
+    delete[] chosenIds;
+
+    lineCount = 4;
+    questionLines = new string[lineCount];
+    refLines = new string[lineCount];
+    expLines = new string[lineCount];
+
+    questionLines[0] = "Prim (Binary Min-Heap) Mission Summary:";
+    refLines[0] = "Start: " + graph->getVertex(startV).label + "   |   Mistakes: " + to_string(mistakes) +
+        "   |   Heat: " + to_string(heat) + " / " + to_string(maxHeat) + "   |   Stars: " + to_string(stars) + " / 3";
+    expLines[0] = logic32->wasHelpUsed()
+        ? "RUN was used, so the best rating for this attempt is capped at 1 star."
+        : "Prim grows one tree in O(E log V) by popping the cheapest crossing edge from the binary min-heap.";
+
+    questionLines[1] = "Chosen Crossing Edges (" + to_string(chosenCnt) + " of " + to_string(V > 0 ? V - 1 : 0) + " edges):";
+    refLines[1] = "Your tree (weight " + to_string(logic32->getTotalWeight()) + "): " + chosenStr;
+    expLines[1] = "Reference Prim MST (weight " + to_string(pRes.totalWeight) + "): " + refStr;
+
+    questionLines[2] = "Prim vs Kruskal Agreement Check:";
+    refLines[2] = "Prim weight: " + to_string(pRes.totalWeight) + "   |   Kruskal weight: " + to_string(kRes.totalWeight) + "   |   Match: " + string(agrees ? "YES" : "NO");
+    expLines[2] = "Both algorithms independently produce the same minimum spanning tree weight.";
+
+    questionLines[3] = "Execution Evidence Validation:";
+    refLines[3] = "Validation: " + string(playerValid ? "Valid spanning tree (V-1 edges, connected & acyclic)" : "Incomplete / Invalid (" + reason + ")");
+    expLines[3] = won ? "All MST invariants and crossing-edge choices were verified independently." : "Retry the mission to complete the MST within the heat budget.";
+
+    layoutButtons();
+}
+
+// build stats and answer review lines for level 4.1 result card
+void ResultView::populate(const TopoGame* logic41)
+{
+    delete[] questionLines; questionLines = nullptr;
+    delete[] refLines; refLines = nullptr;
+    delete[] expLines; expLines = nullptr;
+    lineCount = 0;
+    hoveredButton = -1;
+
+    if (logic41 == nullptr || logic41->getRoundAData() == nullptr || logic41->getRoundAData()->getGraph() == nullptr) return;
+
+    LevelData* dataA = logic41->getRoundAData();
+    LevelData* dataB = logic41->getRoundBData();
+    Graph* graphA = dataA->getGraph();
+
+    won = (logic41->getStatus() == STATUS_WON);
+    stars = logic41->getStars();
+    mistakes = logic41->getMistakes();
+    heat = logic41->getHeat();
+    maxHeat = logic41->getMaxHeat();
+    levelTitle = "LEVEL " + dataA->getId() + " - " + dataA->getTitle();
+
+    TopoResult refA;
+    StepLog logA;
+    bool okA = runKahn(*graphA, refA, logA);
+    Validator validator;
+    string reasonA = "";
+    const int* showOrder = logic41->isRoundACompleted() ? logic41->getRoundAOrder() : refA.order;
+    int showCount = logic41->isRoundACompleted() ? logic41->getRoundAOrderCount() : refA.count;
+    bool roundAValid = logic41->isRoundACompleted()
+        ? validator.validateTopologicalOrder(graphA, showOrder, showCount, reasonA)
+        : okA;
+
+    string orderStr = "";
+    for (int i = 0; i < showCount; i++)
+    {
+        if (i > 0) orderStr += " -> ";
+        orderStr += graphA->getVertex(showOrder[i]).label + " (" + to_string(showOrder[i]) + ")";
+    }
+
+    bool roundBValid = false;
+    bool refBCycle = true;
+    if (dataB != nullptr && dataB->getGraph() != nullptr)
+    {
+        TopoResult refB;
+        StepLog logB;
+        runKahn(*dataB->getGraph(), refB, logB);
+        refBCycle = refB.hasCycle && validator.hasDirectedCycleDFS(dataB->getGraph());
+        roundBValid = logic41->isRoundBCompleted() && refBCycle;
+    }
+
+    lineCount = 4;
+    questionLines = new string[lineCount];
+    refLines = new string[lineCount];
+    expLines = new string[lineCount];
+
+    questionLines[0] = "Kahn's Topological Sort Mission Summary (Two Rounds):";
+    refLines[0] = "Mistakes: " + to_string(mistakes) + "   |   Heat: " + to_string(heat) + " / " + to_string(maxHeat) + "   |   Stars: " + to_string(stars) + " / 3";
+    expLines[0] = logic41->wasHelpUsed()
+        ? "RUN was used, so the best rating for this attempt is capped at 1 star."
+        : "Kahn's algorithm runs in O(V + E), always scheduling vertices whose remaining indegree is 0.";
+
+    questionLines[1] = "Round A Valid DAG Schedule:";
+    refLines[1] = "Order: " + orderStr;
+    expLines[1] = "For every directed prerequisite (u -> v), u appears strictly before v in the schedule.";
+
+    questionLines[2] = "Round B Cycle Detection Trap:";
+    refLines[2] = "Directed cycle present: " + string(refBCycle ? "YES (IMPOSSIBLE)" : "NO");
+    expLines[2] = "In Round B, tasks 1 -> 2 -> 3 -> 1 form a cycle, leaving no vertex with indegree 0.";
+
+    questionLines[3] = "Execution Evidence Validation:";
+    refLines[3] = "Validation: Round A " + string(roundAValid ? "valid" : "INVALID") +
+        "   |   Round B " + string(roundBValid ? "valid" : "not completed");
+    expLines[3] = won ? "Both topological order invariants and DFS cycle cross-checks passed." : "Retry the mission to complete both rounds within the heat budget.";
+
+    layoutButtons();
+}
+
+// build stats and answer review lines for level 4.2 result card
+void ResultView::populate(const BipartiteGame* logic42)
+{
+    delete[] questionLines; questionLines = nullptr;
+    delete[] refLines; refLines = nullptr;
+    delete[] expLines; expLines = nullptr;
+    lineCount = 0;
+    hoveredButton = -1;
+
+    if (logic42 == nullptr || logic42->getRoundAData() == nullptr || logic42->getRoundAData()->getGraph() == nullptr) return;
+
+    LevelData* dataA = logic42->getRoundAData();
+    LevelData* dataB = logic42->getRoundBData();
+    Graph* graphA = dataA->getGraph();
+    int vA = graphA->getVertexCount();
+
+    won = (logic42->getStatus() == STATUS_WON);
+    stars = logic42->getStars();
+    mistakes = logic42->getMistakes();
+    heat = logic42->getHeat();
+    maxHeat = logic42->getMaxHeat();
+    levelTitle = "LEVEL " + dataA->getId() + " - " + dataA->getTitle();
+
+    BipartiteResult refA;
+    StepLog logA;
+    runBipartiteCheck(*graphA, refA, logA);
+    Validator validator;
+    string reasonA = "";
+    const int* showColors = logic42->isRoundACompleted() ? logic42->getRoundAColors() : refA.color;
+    bool roundAValid = logic42->isRoundACompleted()
+        ? validator.validateBipartiteColoring(graphA, showColors, reasonA)
+        : refA.isBipartite;
+
+    string redTeam = "";
+    string blueTeam = "";
+    for (int v = 0; v < vA; v++)
+    {
+        if (showColors != nullptr && showColors[v] == 0)
+        {
+            if (redTeam != "") redTeam += ", ";
+            redTeam += graphA->getVertex(v).label;
+        }
+        else if (showColors != nullptr && showColors[v] == 1)
+        {
+            if (blueTeam != "") blueTeam += ", ";
+            blueTeam += graphA->getVertex(v).label;
+        }
+    }
+
+    bool roundBValid = false;
+    string conflictStr = "None";
+    if (dataB != nullptr && dataB->getGraph() != nullptr)
+    {
+        BipartiteResult refB;
+        StepLog logB;
+        bool isBipB = runBipartiteCheck(*dataB->getGraph(), refB, logB);
+        int bruteB = validator.bruteForceBipartite(dataB->getGraph());
+        roundBValid = logic42->isRoundBCompleted() && !isBipB && (bruteB != 1);
+        if (refB.conflictEdgeId >= 0)
+        {
+            Edge ce = dataB->getGraph()->getEdge(refB.conflictEdgeId);
+            conflictStr = dataB->getGraph()->getVertex(ce.from).label + " - " + dataB->getGraph()->getVertex(ce.to).label;
+        }
+    }
+
+    lineCount = 4;
+    questionLines = new string[lineCount];
+    refLines = new string[lineCount];
+    expLines = new string[lineCount];
+
+    questionLines[0] = "Bipartite Check (2-Colouring BFS) Summary (Two Rounds):";
+    refLines[0] = "Mistakes: " + to_string(mistakes) + "   |   Heat: " + to_string(heat) + " / " + to_string(maxHeat) + "   |   Stars: " + to_string(stars) + " / 3";
+    expLines[0] = logic42->wasHelpUsed()
+        ? "RUN was used, so the best rating for this attempt is capped at 1 star."
+        : "BFS two-colouring runs in O(V + E): adjacent nodes receive opposite colours unless an odd cycle forces a conflict.";
+
+    questionLines[1] = "Round A Valid Two-Team Assignment (4-Cycle):";
+    refLines[1] = "Team Red: " + redTeam + "   |   Team Blue: " + blueTeam;
+    expLines[1] = "No conflict edge connects two crew members on the same team.";
+
+    questionLines[2] = "Round B Non-Bipartite Odd-Cycle Trap:";
+    refLines[2] = "Bipartite: NO   |   Conflict edge: " + conflictStr;
+    expLines[2] = "An odd cycle (triangle) cannot be two-coloured without placing two adjacent crew members on the same team.";
+
+    questionLines[3] = "Execution Evidence Validation:";
+    refLines[3] = "Validation: Round A " + string(roundAValid ? "valid" : "INVALID") +
+        "   |   Round B " + string(roundBValid ? "valid" : "not completed");
+    expLines[3] = won ? "Both rounds passed independent colouring and brute-force checks." : "Retry the mission to complete both rounds within the heat budget.";
 
     layoutButtons();
 }

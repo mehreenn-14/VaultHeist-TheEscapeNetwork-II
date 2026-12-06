@@ -1,0 +1,24 @@
+{
+  "id": "4.1b",
+  "title": "Schedule the Heist (Trap)",
+  "act": 4,
+  "kind": 6,
+  "objective": "Detect the circular task dependency using Kahn's algorithm when no remaining task has indegree 0.",
+  "maxHeat": 4,
+  "mistakePenalty": 1,
+  "showWeights": false,
+  "vertices": [
+    { "id": 0, "label": "Scout",         "x": 0.14, "y": 0.50 },
+    { "id": 1, "label": "Disable Alarm", "x": 0.46, "y": 0.20 },
+    { "id": 2, "label": "Open Vault",    "x": 0.82, "y": 0.44 },
+    { "id": 3, "label": "Cut Power",     "x": 0.54, "y": 0.80 }
+  ],
+  "edges": [
+    { "id": 0, "from": 0, "to": 1, "weight": 1, "directed": true },
+    { "id": 1, "from": 1, "to": 2, "weight": 1, "directed": true },
+    { "id": 2, "from": 2, "to": 3, "weight": 1, "directed": true },
+    { "id": 3, "from": 3, "to": 1, "weight": 1, "directed": true }
+  ],
+  "expectedHasDirectedCycle": true,
+  "expectedTopoOrder": []
+}

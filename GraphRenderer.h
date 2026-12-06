@@ -5,7 +5,7 @@
 #include "Graph.h"
 using namespace std;
 
-// Vertex visual state codes (Manual Section 6.3, plain const int)
+// Vertex visual state codes 
 const int VSTATE_NEUTRAL = 0;
 const int VSTATE_CURRENT = 1;
 const int VSTATE_CANDIDATE = 2;
@@ -13,7 +13,7 @@ const int VSTATE_PROCESSED = 3;
 const int VSTATE_CORRECT = 4;
 const int VSTATE_WRONG = 5;
 
-// Edge visual state codes (Manual Section 6.3, plain const int)
+// Edge visual state codes 
 const int ESTATE_NEUTRAL = 0;
 const int ESTATE_ACCEPTED = 1;
 const int ESTATE_REJECTED = 2;
@@ -62,6 +62,8 @@ private:
     void drawArrowhead(sf::RenderWindow& window, sf::Vector2f from, sf::Vector2f to, float radius, sf::Color color) const;
 
 public:
+    static const int EDGE_STATE_CANDIDATE = 6;
+
     GraphRenderer()
     {
         initializeEmpty();

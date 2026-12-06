@@ -241,9 +241,9 @@ void RepresentationViewer::drawAdjacencyList(sf::RenderWindow& window, float con
 
     float rowH = contentH / (float)V;
     if (rowH > 36.0f) rowH = 36.0f;
-    unsigned int textSize = (unsigned int)(rowH * 0.54f);
-    if (textSize < 13) textSize = 13;
-    if (textSize > 19) textSize = 19;
+    unsigned int textSize = (unsigned int)(rowH * 0.68f);
+    if (textSize < 17) textSize = 17;
+    if (textSize > 24) textSize = 24;
 
     for (int v = 0; v < V; v++)
     {
@@ -343,13 +343,13 @@ void RepresentationViewer::drawAdjacencyMatrix(sf::RenderWindow& window, float c
     float startX = contentX + (contentW - gridW) / 2.0f;
     float startY = contentY + (contentH - gridH) / 2.0f;
 
-    unsigned int cellTxtSize = (unsigned int)(finalCellH * 0.56f);
-    if (cellTxtSize < 12) cellTxtSize = 12;
-    if (cellTxtSize > 20) cellTxtSize = 20;
+    unsigned int cellTxtSize = (unsigned int)(finalCellH * 0.68f);
+    if (cellTxtSize < 16) cellTxtSize = 16;
+    if (cellTxtSize > 24) cellTxtSize = 24;
 
-    unsigned int hdrTxtSize = (unsigned int)(finalCellH * 0.46f);
-    if (hdrTxtSize < 11) hdrTxtSize = 11;
-    if (hdrTxtSize > 16) hdrTxtSize = 16;
+    unsigned int hdrTxtSize = (unsigned int)(finalCellH * 0.56f);
+    if (hdrTxtSize < 15) hdrTxtSize = 15;
+    if (hdrTxtSize > 20) hdrTxtSize = 20;
 
     // Column headers (top row): district id + short label
     for (int c = 0; c < V; c++)
@@ -474,10 +474,10 @@ void RepresentationViewer::drawEdgeList(sf::RenderWindow& window, float contentX
     }
 
     float rowH = contentH / (float)E;
-    if (rowH > 30.0f) rowH = 30.0f;
-    unsigned int textSize = (unsigned int)(rowH * 0.58f);
-    if (textSize < 12) textSize = 12;
-    if (textSize > 19) textSize = 19;
+    if (rowH > 34.0f) rowH = 34.0f;
+    unsigned int textSize = (unsigned int)(rowH * 0.68f);
+    if (textSize < 17) textSize = 17;
+    if (textSize > 24) textSize = 24;
 
     for (int i = 0; i < E; i++)
     {

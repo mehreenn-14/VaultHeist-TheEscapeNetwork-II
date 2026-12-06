@@ -308,7 +308,6 @@ void Level2_2::beginRound(int newRound)
     dist = new int[vertexCount];
     previous = new int[vertexCount];
 
-    // Slide 21 lines 1-2: initialize dist to INF, previous to -1, dist[source] = 0
     for (int v = 0; v < vertexCount; v++)
     {
         dist[v] = INF;
@@ -387,7 +386,6 @@ bool Level2_2::shouldRelaxCurrentEdge() const
     int v = e.to;
     int w = e.weight;
 
-    // Slide 21 guard: skip if dist[u] is INF; otherwise relax iff dist[u] + w < dist[v]
     if (dist[u] == INF)
     {
         return false;
@@ -457,7 +455,6 @@ int Level2_2::decide(bool playerRelax)
     int oldDist = dist[v];
     if (should)
     {
-        // Slide 21 line 5: dist[v] = dist[u] + w; previous[v] = u
         dist[v] = dist[u] + w;
         previous[v] = u;
         if (edgeFeedback != nullptr)

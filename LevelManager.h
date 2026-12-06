@@ -15,8 +15,12 @@ const int LEVEL_QUIZ = 0;
 const int LEVEL_TRAVERSAL = 1;
 const int LEVEL_DIJKSTRA = 2;
 const int LEVEL_BELLMAN = 3;
-const int LEVEL_CUTPOINTS = 4;
-const int LEVEL_MAXFLOW = 5;
+const int LEVEL_KRUSKAL = 4;
+const int LEVEL_PRIM = 5;
+const int LEVEL_KAHN = 6;
+const int LEVEL_BIPARTITE = 7;
+const int LEVEL_CUTPOINTS = 8;
+const int LEVEL_MAXFLOW = 9;
 
 struct Question
 {
@@ -91,6 +95,17 @@ private:
     bool expectedNegativeCycle;
     string trapFile;
 
+    // Act 3 & 4 expected outputs (Kruskal, Prim, Kahn, Bipartite)
+    int expectedMstWeight;
+    int* expectedMstEdges;
+    int expectedMstEdgesCount;
+    int* expectedTopoOrder;
+    int expectedTopoOrderCount;
+    bool expectedHasDirectedCycle;
+    bool expectedIsBipartite;
+    int* expectedBipartiteColors;
+    int expectedBipartiteColorsCount;
+
     // (Levels 5.1 and 5.2)
     int sink;
     int* expectedBridges;
@@ -146,6 +161,9 @@ public:
     void setExpectedOptimalPath(const int* newPath, int newCount);
     void setExpectedNegativeCycle(bool newFlag);
     void setTrapFile(string newTrapFile);
+    void setExpectedMst(int newWeight, const int* newEdges, int newCount);
+    void setExpectedTopo(bool newHasCycle, const int* newOrder, int newCount);
+    void setExpectedBipartite(bool newIsBipartite, const int* newColors, int newCount);
     void setStart(int newStart);
     void setSink(int newSink);
     void setExpectedBridges(const int* newBridges, int newCount);
@@ -192,6 +210,15 @@ public:
     int getExpectedOptimalPathCount() const;
     bool getExpectedNegativeCycle() const;
     string getTrapFile() const;
+    int getExpectedMstWeight() const;
+    const int* getExpectedMstEdges() const;
+    int getExpectedMstEdgesCount() const;
+    const int* getExpectedTopoOrder() const;
+    int getExpectedTopoOrderCount() const;
+    bool getExpectedHasDirectedCycle() const;
+    bool getExpectedIsBipartite() const;
+    const int* getExpectedBipartiteColors() const;
+    int getExpectedBipartiteColorsCount() const;
     int getStart() const;
     int getSink() const;
     const int* getExpectedBridges() const;

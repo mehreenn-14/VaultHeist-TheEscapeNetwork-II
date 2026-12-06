@@ -379,7 +379,6 @@ void Level2_1::start()
     previous = new int[vertexCount];
     inQ = new bool[vertexCount];
 
-    // Slide 14 lines 2-6: dist all INF, previous undefined (-1), Q contains all nodes, dist[source] = 0
     for (int v = 0; v < vertexCount; v++)
     {
         dist[v] = INF;
@@ -465,7 +464,6 @@ int Level2_1::pickVertex(int u)
             return ANSWER_WRONG;
         }
 
-        // Slide 14 lines 8-9: remove u from Q (settle u)
         lastWrongVertex = -1;
         inQ[u] = false;
         lastSettledVertex = u;
@@ -491,7 +489,6 @@ int Level2_1::pickVertex(int u)
         }
         else
         {
-            // Slide 14 lines 10-14: relax every outgoing street (u -> v) and record one row + message per street
             string combinedMsg = "";
             for (int i = 0; i < outCount; i++)
             {

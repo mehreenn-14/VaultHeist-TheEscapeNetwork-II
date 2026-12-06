@@ -9,6 +9,7 @@
 #include "Level2_2.h"
 #include "Level5_1.h"
 #include "Level5_2.h"
+#include "LevelGames.h"
 using namespace std;
 
 const int RESULT_NONE = 0;
@@ -77,6 +78,10 @@ public:
     void populate(const Level2_2* logic22);
     void populate(const Level5_1* logic51);
     void populate(const Level5_2* logic52);
+    void populate(const KruskalGame* logic31);
+    void populate(const PrimGame* logic32);
+    void populate(const TopoGame* logic41);
+    void populate(const BipartiteGame* logic42);
 
     int handleEvent(const sf::Event& event, const sf::RenderWindow& window);
     void draw(sf::RenderWindow& window) const;

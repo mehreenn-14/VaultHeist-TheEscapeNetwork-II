@@ -1,5 +1,10 @@
 #include "Validator.h"
 #include "GraphAlgorithms.h"
+#include "StepLog.h"
+#include "kruskalandunionfind.h"
+#include "prim.h"
+#include "kahns_algorithm.h"
+#include "Bipartite_check.h"
 #include <iostream>
 using namespace std;
 
@@ -926,6 +931,359 @@ bool Validator::hasNoDeadEnds(Graph* graph, int source, int target) const
     return ok;
 }
 
+// DFS helper using 3-color states to detect a directed cycle
+bool Validator::dfsDirectedCycleHelper(Graph* graph, int u, int* state) const
+{
+    state[u] = 1;
+    int outCount = graph->getOutCount(u);
+    for (int i = 0; i < outCount; i++)
+    {
+        int eIdx = graph->getOutEdgeIndex(u, i);
+        Edge e = graph->getEdge(eIdx);
+        if (!e.directed)
+        {
+            continue;
+        }
+        int v = e.to;
+        if (state[v] == 1)
+        {
+            return true;
+        }
+        if (state[v] == 0 && dfsDirectedCycleHelper(graph, v, state))
+        {
+            return true;
+        }
+    }
+    state[u] = 2;
+    return false;
+}
+
+// check selected edges have V-1 edges, match weight, and connect all nodes
+bool Validator::validateSpanningTree(Graph* graph, const int* edgeIds, int edgeCount, int claimedWeight, string& reason) const
+{
+    reason = "";
+    if (graph == nullptr || graph->getVertexCount() <= 0)
+    {
+        reason = "Invalid graph.";
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    if (V == 1)
+    {
+        if (edgeCount != 0 || claimedWeight != 0)
+        {
+            reason = "Single-vertex spanning tree must have 0 edges and weight 0.";
+            return false;
+        }
+        return true;
+    }
+
+    if (edgeCount != V - 1 || edgeIds == nullptr)
+    {
+        reason = "A spanning tree on " + to_string(V) + " vertices must have " + to_string(V - 1) + " edges.";
+        return false;
+    }
+
+    bool* usedEdge = new bool[E > 0 ? E : 1];
+    for (int i = 0; i < E; i++)
+    {
+        usedEdge[i] = false;
+    }
+
+    int sumW = 0;
+    for (int i = 0; i < edgeCount; i++)
+    {
+        int eid = edgeIds[i];
+        if (eid < 0 || eid >= E)
+        {
+            delete[] usedEdge;
+            reason = "Edge index out of range.";
+            return false;
+        }
+        if (usedEdge[eid])
+        {
+            delete[] usedEdge;
+            reason = "Duplicate edge in spanning tree.";
+            return false;
+        }
+        Edge e = graph->getEdge(eid);
+        if (e.from == e.to)
+        {
+            delete[] usedEdge;
+            reason = "Self-loop cannot belong to a spanning tree.";
+            return false;
+        }
+        usedEdge[eid] = true;
+        sumW += e.weight;
+    }
+
+    if (sumW != claimedWeight)
+    {
+        delete[] usedEdge;
+        reason = "Claimed weight " + to_string(claimedWeight) + " does not match actual sum " + to_string(sumW) + ".";
+        return false;
+    }
+
+    bool* visited = new bool[V];
+    int* q = new int[V];
+    for (int i = 0; i < V; i++)
+    {
+        visited[i] = false;
+    }
+    int front = 0;
+    int rear = 0;
+    visited[0] = true;
+    q[rear++] = 0;
+
+    while (front < rear)
+    {
+        int u = q[front++];
+        for (int i = 0; i < edgeCount; i++)
+        {
+            Edge e = graph->getEdge(edgeIds[i]);
+            int other = -1;
+            if (e.from == u) other = e.to;
+            else if (e.to == u) other = e.from;
+            if (other >= 0 && !visited[other])
+            {
+                visited[other] = true;
+                q[rear++] = other;
+            }
+        }
+    }
+
+    bool allReached = (rear == V);
+    delete[] visited;
+    delete[] q;
+    delete[] usedEdge;
+
+    if (!allReached)
+    {
+        reason = "Selected edges do not connect all vertices (or contain a cycle).";
+        return false;
+    }
+
+    return true;
+}
+
+// verify MST or spanning forest has no cycles and matches total weight
+bool Validator::validateMST(Graph* graph, const MSTResult& res, string& reason) const
+{
+    reason = "";
+    if (graph == nullptr || graph->getVertexCount() <= 0)
+    {
+        reason = "Invalid graph.";
+        return false;
+    }
+
+    if (res.isSpanningTree)
+    {
+        return validateSpanningTree(graph, res.edgeIds, res.edgeCount, res.totalWeight, reason);
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+    UnionFind uf(V);
+    bool* usedEdge = new bool[E > 0 ? E : 1];
+    for (int i = 0; i < E; i++) usedEdge[i] = false;
+
+    int sumW = 0;
+    for (int i = 0; i < res.edgeCount; i++)
+    {
+        int eid = res.edgeIds[i];
+        if (eid < 0 || eid >= E || usedEdge[eid])
+        {
+            delete[] usedEdge;
+            reason = "Invalid or duplicate edge in spanning forest.";
+            return false;
+        }
+        usedEdge[eid] = true;
+        Edge e = graph->getEdge(eid);
+        if (!uf.unionSets(e.from, e.to))
+        {
+            delete[] usedEdge;
+            reason = "Cycle detected in spanning forest.";
+            return false;
+        }
+        sumW += e.weight;
+    }
+    delete[] usedEdge;
+
+    if (sumW != res.totalWeight)
+    {
+        reason = "Spanning forest weight mismatch.";
+        return false;
+    }
+    return true;
+}
+
+bool Validator::validateMSTAgreement(const MSTResult& a, const MSTResult& b) const
+{
+    return (a.isSpanningTree == b.isSpanningTree) && (a.totalWeight == b.totalWeight);
+}
+
+// check order has all vertices once and every directed edge goes forward
+bool Validator::validateTopologicalOrder(Graph* graph, const int* order, int orderCount, string& reason) const
+{
+    reason = "";
+    if (graph == nullptr || order == nullptr || graph->getVertexCount() <= 0)
+    {
+        reason = "Invalid graph or empty order.";
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+    if (orderCount != V)
+    {
+        reason = "Topological order must include all " + to_string(V) + " vertices.";
+        return false;
+    }
+
+    int* pos = new int[V];
+    for (int i = 0; i < V; i++) pos[i] = -1;
+
+    for (int i = 0; i < V; i++)
+    {
+        int v = order[i];
+        if (v < 0 || v >= V || pos[v] != -1)
+        {
+            delete[] pos;
+            reason = "Invalid or duplicate vertex in topological order.";
+            return false;
+        }
+        pos[v] = i;
+    }
+
+    for (int i = 0; i < E; i++)
+    {
+        Edge e = graph->getEdge(i);
+        if (!e.directed)
+        {
+            delete[] pos;
+            reason = "Topological sort requires directed edges.";
+            return false;
+        }
+        if (pos[e.from] >= pos[e.to])
+        {
+            delete[] pos;
+            reason = "Edge " + to_string(e.from) + " -> " + to_string(e.to) + " violated.";
+            return false;
+        }
+    }
+
+    delete[] pos;
+    return true;
+}
+
+// check for a directed cycle across all nodes using DFS
+bool Validator::hasDirectedCycleDFS(Graph* graph) const
+{
+    if (graph == nullptr || graph->getVertexCount() <= 0)
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+    for (int i = 0; i < E; i++)
+    {
+        if (!graph->getEdge(i).directed)
+        {
+            return true;
+        }
+    }
+
+    int* state = new int[V];
+    for (int i = 0; i < V; i++) state[i] = 0;
+
+    bool hasCycle = false;
+    for (int i = 0; i < V; i++)
+    {
+        if (state[i] == 0 && dfsDirectedCycleHelper(graph, i, state))
+        {
+            hasCycle = true;
+            break;
+        }
+    }
+
+    delete[] state;
+    return hasCycle;
+}
+
+// check every node has team 0 or 1 and no edge shares the same team
+bool Validator::validateBipartiteColoring(Graph* graph, const int* color, string& reason) const
+{
+    reason = "";
+    if (graph == nullptr || color == nullptr || graph->getVertexCount() <= 0)
+    {
+        reason = "Invalid graph or colouring.";
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+    for (int v = 0; v < V; v++)
+    {
+        if (color[v] != 0 && color[v] != 1)
+        {
+            reason = "Vertex " + to_string(v) + " is not assigned to Team Red (0) or Team Blue (1).";
+            return false;
+        }
+    }
+
+    for (int i = 0; i < E; i++)
+    {
+        Edge e = graph->getEdge(i);
+        if (color[e.from] == color[e.to])
+        {
+            reason = "Conflict on edge " + to_string(e.from) + " - " + to_string(e.to) + " (same team).";
+            return false;
+        }
+    }
+
+    return true;
+}
+
+// try all 2^V team splits to independently verify bipartiteness
+int Validator::bruteForceBipartite(Graph* graph) const
+{
+    if (graph == nullptr || graph->getVertexCount() <= 0)
+    {
+        return 1;
+    }
+    int V = graph->getVertexCount();
+    if (V > 16)
+    {
+        return -1;
+    }
+    int E = graph->getEdgeCount();
+    int totalMasks = 1 << V;
+    for (int mask = 0; mask < totalMasks; mask++)
+    {
+        bool ok = true;
+        for (int i = 0; i < E; i++)
+        {
+            Edge e = graph->getEdge(i);
+            int c1 = (mask >> e.from) & 1;
+            int c2 = (mask >> e.to) & 1;
+            if (c1 == c2)
+            {
+                ok = false;
+                break;
+            }
+        }
+        if (ok)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // count connected components on the full graph
 int Validator::countComponents(Graph* graph) const
 {
@@ -1790,6 +2148,131 @@ bool Validator::validateLevel(LevelData* levelData, string& errorReason) const
         {
             cout << "Validation failed: " << errorReason << endl;
             return false;
+        }
+        return true;
+    }
+
+    if (levelData->getLevelKind() == LEVEL_KRUSKAL || levelData->getLevelKind() == LEVEL_PRIM)
+    {
+        int startV = levelData->getStartVertex();
+        if (levelData->getLevelKind() == LEVEL_PRIM && !graph->hasVertex(startV))
+        {
+            errorReason = "Prim start vertex is out of range.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        MSTResult kRes, pRes;
+        StepLog kLog, pLog;
+        bool kOk = runKruskal(*graph, kRes, kLog);
+        bool pOk = runPrim(*graph, startV, pRes, pLog);
+
+        string reason = "";
+        if (!kOk || !validateMST(graph, kRes, reason))
+        {
+            errorReason = "Kruskal validation failed: " + reason;
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        if (!pOk || !validateMST(graph, pRes, reason))
+        {
+            errorReason = "Prim validation failed: " + reason;
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        if (!validateMSTAgreement(kRes, pRes))
+        {
+            errorReason = "Kruskal and Prim total MST weights disagree.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        if (kRes.totalWeight != levelData->getExpectedMstWeight())
+        {
+            errorReason = "Expected MST weight in JSON does not match computed MST weight.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        if (!validateSpanningTree(graph, levelData->getExpectedMstEdges(), levelData->getExpectedMstEdgesCount(),
+            levelData->getExpectedMstWeight(), reason))
+        {
+            errorReason = "Expected MST edges in JSON failed validation: " + reason;
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        return true;
+    }
+
+    if (levelData->getLevelKind() == LEVEL_KAHN)
+    {
+        TopoResult tRes;
+        StepLog tLog;
+        bool okKahn = runKahn(*graph, tRes, tLog);
+        bool dfsCyc = hasDirectedCycleDFS(graph);
+
+        if (tRes.hasCycle != dfsCyc || okKahn == dfsCyc)
+        {
+            errorReason = "Kahn cycle detection disagrees with independent DFS cycle check.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        if (tRes.hasCycle != levelData->getExpectedHasDirectedCycle())
+        {
+            errorReason = "Expected cycle flag in JSON does not match Kahn result.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        if (!tRes.hasCycle)
+        {
+            string reason = "";
+            if (!validateTopologicalOrder(graph, tRes.order, tRes.count, reason))
+            {
+                errorReason = "Computed topological order invalid: " + reason;
+                cout << "Validation failed: " << errorReason << endl;
+                return false;
+            }
+            if (!validateTopologicalOrder(graph, levelData->getExpectedTopoOrder(), levelData->getExpectedTopoOrderCount(), reason))
+            {
+                errorReason = "Expected topological order in JSON invalid: " + reason;
+                cout << "Validation failed: " << errorReason << endl;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    if (levelData->getLevelKind() == LEVEL_BIPARTITE)
+    {
+        BipartiteResult bRes;
+        StepLog bLog;
+        bool okBip = runBipartiteCheck(*graph, bRes, bLog);
+        int brute = bruteForceBipartite(graph);
+        if (brute != -1 && ((brute == 1) != okBip))
+        {
+            errorReason = "Bipartite BFS disagrees with brute-force check.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        if (okBip != levelData->getExpectedIsBipartite())
+        {
+            errorReason = "Expected bipartite flag in JSON does not match bipartite BFS.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        if (okBip)
+        {
+            string reason = "";
+            if (!validateBipartiteColoring(graph, bRes.color, reason))
+            {
+                errorReason = "Computed bipartite colouring invalid: " + reason;
+                cout << "Validation failed: " << errorReason << endl;
+                return false;
+            }
+            if (!validateBipartiteColoring(graph, levelData->getExpectedBipartiteColors(), reason))
+            {
+                errorReason = "Expected bipartite colouring in JSON invalid: " + reason;
+                cout << "Validation failed: " << errorReason << endl;
+                return false;
+            }
         }
         return true;
     }

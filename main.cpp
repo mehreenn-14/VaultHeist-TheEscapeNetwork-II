@@ -12,6 +12,7 @@
 #include "Level1_2.h"
 #include "Level2_1.h"
 #include "Level2_2.h"
+#include "LevelGames.h"
 #include "Level5_1.h"
 #include "Level5_2.h"
 using namespace std;
@@ -72,6 +73,14 @@ int main()
     level21Logic.setScoreManager(&scoreManager);
     Level2_2 level22Logic;
     level22Logic.setScoreManager(&scoreManager);
+    KruskalGame level31Logic;
+    level31Logic.setScoreManager(&scoreManager);
+    PrimGame level32Logic;
+    level32Logic.setScoreManager(&scoreManager);
+    TopoGame level41Logic;
+    level41Logic.setScoreManager(&scoreManager);
+    BipartiteGame level42Logic;
+    level42Logic.setScoreManager(&scoreManager);
     Level5_1 level51Logic;
     level51Logic.setScoreManager(&scoreManager);
     Level5_2 level52Logic;
@@ -178,6 +187,73 @@ int main()
             activeLevelIndex = 3;
             currentScreen = SCREEN_LEVEL;
         }
+        else if (selectedIdx == 4 || selectedIdx == 5)
+        {
+            string path = (selectedIdx == 4) ? "levels/level_3_1.json" : "levels/level_3_2.json";
+            LevelData* data = levelManager.loadLevel(path);
+            string errorReason = "";
+            if (data == nullptr)
+            {
+                levelScreen.showError("Could not load " + path + ".");
+            }
+            else if (!validator.validateLevel(data, errorReason))
+            {
+                levelScreen.showError(errorReason);
+            }
+            else if (selectedIdx == 4)
+            {
+                levelScreen.startLevel(data, &level31Logic);
+            }
+            else
+            {
+                levelScreen.startLevel(data, &level32Logic);
+            }
+            activeLevelIndex = selectedIdx;
+            currentScreen = SCREEN_LEVEL;
+        }
+        else if (selectedIdx == 6 || selectedIdx == 7)
+        {
+            string path = (selectedIdx == 6) ? "levels/level_4_1.json" : "levels/level_4_2.json";
+            string defaultTrap = (selectedIdx == 6) ? "levels/level_4_1_trap.json" : "levels/level_4_2_trap.json";
+            LevelData* dataA = levelManager.loadLevel(path);
+            LevelData* dataB = nullptr;
+            string errorReason = "";
+            if (dataA == nullptr)
+            {
+                levelScreen.showError("Could not load " + path + ".");
+            }
+            else
+            {
+                string trapPath = dataA->getTrapFile();
+                if (trapPath == "")
+                {
+                    trapPath = defaultTrap;
+                }
+                dataB = trapLevelManager.loadLevel(trapPath);
+                if (dataB == nullptr)
+                {
+                    levelScreen.showError("Could not load " + trapPath + ".");
+                }
+                else if (!validator.validateLevel(dataA, errorReason))
+                {
+                    levelScreen.showError(errorReason);
+                }
+                else if (!validator.validateLevel(dataB, errorReason))
+                {
+                    levelScreen.showError(errorReason);
+                }
+                else if (selectedIdx == 6)
+                {
+                    levelScreen.startLevel(dataA, dataB, &level41Logic);
+                }
+                else
+                {
+                    levelScreen.startLevel(dataA, dataB, &level42Logic);
+                }
+            }
+            activeLevelIndex = selectedIdx;
+            currentScreen = SCREEN_LEVEL;
+        }
         else if (selectedIdx == 8)
         {
             LevelData* data = levelManager.loadLevel("levels/level_5_1.json");
@@ -218,14 +294,10 @@ int main()
         }
     };
 
-    // next playable stop index (jumps 2.2 -> 5.1 until acts 3 and 4 exist)
+    // next playable stop index across all 10 campaign levels
     auto getNextLevelIndex = [](int idx) -> int
     {
-        if (idx == 0) return 1;
-        if (idx == 1) return 2;
-        if (idx == 2) return 3;
-        if (idx == 3) return 8;
-        if (idx == 8) return 9;
+        if (idx >= 0 && idx < 9) return idx + 1;
         return -1;
     };
 

@@ -150,7 +150,6 @@ int ScoreManager::calculateRouteHeatCapacity(int optimalCost) const
     return ((3 * optimalCost + 1) / 2) + 2;
 }
 
-// level 2.1 stars based on route cost vs optimal and mistakes
 int ScoreManager::calculateRouteStars(int routeCost, int optimalCost, bool levelWon) const
 {
     if (!levelWon)
@@ -203,7 +202,6 @@ int ScoreManager::getBestStars(int levelIndex) const
     return bestStars[levelIndex];
 }
 
-// load saved level completions and stars from file
 bool ScoreManager::loadProgress(const string& filePath)
 {
     if (completed == nullptr || bestStars == nullptr || levelCount <= 0)
@@ -233,7 +231,6 @@ bool ScoreManager::loadProgress(const string& filePath)
     return true;
 }
 
-// save level completions and best stars to file
 bool ScoreManager::saveProgress(const string& filePath) const
 {
     if (completed == nullptr || bestStars == nullptr || levelCount <= 0)

@@ -590,6 +590,15 @@ void GraphRenderer::draw(sf::RenderWindow& window) const
                 eBadge = "NOW";
             }
         }
+        else if (eState == EDGE_STATE_CANDIDATE)
+        {
+            edgeColor = sf::Color(105, 180, 255, 245);
+            edgeThick = 4.6f;
+            if (eBadge == "")
+            {
+                eBadge = "CAND";
+            }
+        }
         else if (eState == ESTATE_SKIPPED)
         {
             edgeColor = sf::Color(150, 154, 162, 220);

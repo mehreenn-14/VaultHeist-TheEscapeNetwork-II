@@ -2,7 +2,7 @@
   "id": "5.1",
   "title": "Find the Weak Point",
   "act": 5,
-  "kind": 4,
+  "kind": 8,
   "objective": "Replay DFS discovery and low-link times, then identify every bridge street and weak-point district.",
   "maxHeat": 4,
   "mistakePenalty": 1,

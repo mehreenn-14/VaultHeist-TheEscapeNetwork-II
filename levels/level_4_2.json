@@ -1,0 +1,25 @@
+{
+  "id": "4.2",
+  "title": "Crew Assignment",
+  "act": 4,
+  "kind": 7,
+  "objective": "Split the crew into two conflict-free teams (Red and Blue) or identify an odd-cycle conflict.",
+  "maxHeat": 4,
+  "mistakePenalty": 1,
+  "showWeights": false,
+  "trapFile": "levels/level_4_2_trap.json",
+  "vertices": [
+    { "id": 0, "label": "Driver",      "x": 0.20, "y": 0.24 },
+    { "id": 1, "label": "Hacker",      "x": 0.80, "y": 0.24 },
+    { "id": 2, "label": "Lookout",     "x": 0.80, "y": 0.76 },
+    { "id": 3, "label": "Safecracker", "x": 0.20, "y": 0.76 }
+  ],
+  "edges": [
+    { "id": 0, "from": 0, "to": 1, "weight": 1, "directed": false },
+    { "id": 1, "from": 1, "to": 2, "weight": 1, "directed": false },
+    { "id": 2, "from": 2, "to": 3, "weight": 1, "directed": false },
+    { "id": 3, "from": 3, "to": 0, "weight": 1, "directed": false }
+  ],
+  "expectedIsBipartite": true,
+  "expectedBipartiteColors": [0, 1, 0, 1]
+}

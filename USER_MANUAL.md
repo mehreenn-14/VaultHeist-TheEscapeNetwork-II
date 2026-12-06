@@ -11,18 +11,21 @@ This guide walks through **every single file in the project**, one by one, in pl
 2. [Core Data Structures](#2-core-data-structures)
    - [`Graph.h` & `Graph.cpp`](#graphh--graphcpp)
    - [`MinHeap.h` & `MinHeap.cpp`](#minheaph--minheapcpp)
+   - [`Results.h`, `StepLog.h/.cpp` & `min_heap.h/.cpp`](#resultsh-steploghcpp--min_heaphcpp)
 3. [Graph Algorithms](#3-graph-algorithms)
    - [`GraphAlgorithms.h` & `GraphAlgorithms.cpp`](#graphalgorithmsh--graphalgorithmscpp)
+   - [Act 3 & 4 Algorithms (`kruskalandunionfind`, `prim`, `kahns_algorithm`, `Bipartite_check`)](#act-3--4-algorithms-kruskalandunionfind-prim-kahns_algorithm-bipartite_check)
 4. [Data Loading, Validation & Scoring](#4-data-loading-validation--scoring)
    - [`JsonReader.h` & `JsonReader.cpp`](#jsonreaderh--jsonreadercpp)
    - [`LevelManager.h` & `LevelManager.cpp`](#levelmanagerh--levelmanagercpp)
    - [`Validator.h` & `Validator.cpp`](#validatorh--validatorcpp)
    - [`ScoreManager.h` & `ScoreManager.cpp`](#scoremanagerh--scoremanagercpp)
-5. [Level Gameplay Logic (Acts 1, 2 & 5)](#5-level-gameplay-logic-acts-1-2--5)
+5. [Level Gameplay Logic (Acts 1–5)](#5-level-gameplay-logic-acts-1-2--5)
    - [`level1_1.h` & `level1_1.cpp`](#level1_1h--level1_1cpp)
    - [`Level1_2.h` & `Level1_2.cpp`](#level1_2h--level1_2cpp)
    - [`Level2_1.h` & `Level2_1.cpp`](#level2_1h--level2_1cpp)
    - [`Level2_2.h` & `Level2_2.cpp`](#level2_2h--level2_2cpp)
+   - [`LevelGames.h` & `LevelGames.cpp` (Act 3 & 4: Levels 3.1, 3.2, 4.1, 4.2)](#levelgamesh--levelgamescpp-act-3--4-levels-31-32-41-42)
    - [`Level5_1.h` & `Level5_1.cpp`](#level5_1h--level5_1cpp)
    - [`Level5_2.h` & `Level5_2.cpp`](#level5_2h--level5_2cpp)
 6. [GUI Components & Screens](#6-gui-components--screens)
@@ -54,7 +57,7 @@ MainMenuScreen (Start Campaign / Instructions / Exit)
 CampaignScreen (scrollable city map with 10 stops & saved stars)
        |
        v
-LevelScreen (hosts all 6 playable levels + instruction popup + ResultView)
+LevelScreen (hosts all 10 playable levels + instruction popup + ResultView)
 ```
 
 ### Key Coding Conventions Used Everywhere
@@ -972,10 +975,10 @@ void ResultView::setNextLevelAvailable(bool available)
    scoreManager.loadProgress("campaign_progress.txt");
    campaign.setScoreManager(&scoreManager);
    ```
-   - Loads any stars earned in previous game runs right at startup and passes `&scoreManager` to `CampaignScreen` and all 6 level logic objects (`level11Logic`..`level52Logic`).
+   - Loads any stars earned in previous game runs right at startup and passes `&scoreManager` to `CampaignScreen` and all 10 level logic objects (`level11Logic`, `level12Logic`, `level21Logic`, `level22Logic`, `level31Logic`, `level32Logic`, `level41Logic`, `level42Logic`, `level51Logic`, `level52Logic`).
 5. **Level Dispatch & Progression Helpers:**
-   - `startLevelByIndex(int selectedIdx)`: loads the matching JSON (`levels/level_*.json`), runs `validator.validateLevel(...)` (calling `levelScreen.showError(...)` on failure), or starts the level on `levelScreen`.
-   - `getNextLevelIndex(int idx)`: maps `0 -> 1 -> 2 -> 3 -> 8 -> 9` (`1.1 -> 1.2 -> 2.1 -> 2.2 -> 5.1 -> 5.2`, returning `-1` on `5.2`).
+   - `startLevelByIndex(int selectedIdx)`: loads the matching JSON (`levels/level_*.json`, plus the Round B trap file for 2.2, 4.1, and 4.2), runs `validator.validateLevel(...)` (calling `levelScreen.showError(...)` on failure), or starts the level on `levelScreen`.
+   - `getNextLevelIndex(int idx)`: advances sequentially across all 10 campaign stops (`0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> -1`).
 6. **Main Loop (`while (window.isOpen())`):**
    - **Event Polling:**
      - On `sf::Event::Closed`: if the player closes the window directly from a won level, saves stars to `campaign_progress.txt` before closing!
@@ -1016,8 +1019,98 @@ Every level is data-driven from JSON so maps and puzzles can be edited without r
 - `levels/level_1_2.json` — 9 vertices, 7 undirected edges (3 components + 1 cycle), expected BFS/DFS orders, parents, component IDs, and cycle edges.
 - `levels/level_2_1.json` — 8 vertices, 12 weighted edges (mix of directed & undirected, non-negative weights), `source = 0`, `target = 6`, `expectedOptimalCost = 17`.
 - `levels/level_2_2.json` & `levels/level_2_2_trap.json` — Round A (4 vertices, negative rebate `-2`, no negative cycle) and Round B (trap graph containing a reachable negative cycle).
-- `levels/level_5_1.json` — 9 vertices, 10 undirected edges, expected Tarjan `disc`/`low`, 3 bridges, and 4 cut vertices.
-- `levels/level_5_2.json` — 6 vertices, 8 directed capacitated edges, `source = 0`, `sink = 5`, `expectedMaxFlow = 15`, `expectedCutSet = [0, 1, 2, 3]`.
+- `levels/level_3_1.json` — Act 3 Kruskal MST (`kind: 4`): 5 vertices, 5 undirected edges (`0-2` w=1, `1-2` w=2, `3-4` w=3, `0-1` w=4 cycle edge, `1-3` w=5), `expectedMstWeight = 11`, `expectedMstEdges = [0, 1, 2, 4]`.
+- `levels/level_3_2.json` — Act 3 Prim MST (`kind: 5`): same 5-vertex graph starting at `startVertex = 0`, `expectedMstWeight = 11`, `expectedMstEdges = [0, 1, 4, 2]`.
+- `levels/level_4_1.json` & `levels/level_4_1_trap.json` — Act 4 Kahn Topological Sort (`kind: 6`): Round A is a 5-task heist DAG (`expectedTopoOrder = [0, 1, 2, 3, 4]`); Round B contains directed cycle `1 -> 2 -> 3 -> 1` (`expectedHasDirectedCycle = true`).
+- `levels/level_4_2.json` & `levels/level_4_2_trap.json` — Act 4 Bipartite Check (`kind: 7`): Round A is a 4-cycle crew graph (`expectedIsBipartite = true`, `expectedBipartiteColors = [0, 1, 0, 1]`); Round B is a 3-vertex triangle odd cycle (`expectedIsBipartite = false`).
+- `levels/level_5_1.json` — Act 5 Bridges & Cut Vertices (`kind: 8`): 9 vertices, 10 undirected edges, expected Tarjan `disc`/`low`, 3 bridges, and 4 cut vertices.
+- `levels/level_5_2.json` — Act 5 Max Flow & Min-Cut (`kind: 9`): 6 vertices, 8 directed capacitated edges, `source = 0`, `sink = 5`, `expectedMaxFlow = 15`, `expectedCutSet = [0, 1, 2, 3]`.
+
+---
+
+## 9. Act 3 & Act 4 Modules (Integrated Details)
+
+### `Results.h`, `StepLog.h/.cpp` & `min_heap.h/.cpp`
+
+#### `Results.h`
+Defines the result structs returned by the four Act 3 & Act 4 algorithms, each following the Rule of Three (`initializeEmpty`, `clear`, `copyFrom`):
+- `MSTResult`: stores `edgeIds[]`, `edgeCount`, `totalWeight`, and `isConnected` (true when all `V` vertices form a single spanning tree of `V - 1` edges).
+- `TopoResult`: stores `order[]`, `orderCount`, and `hasCycle` (true when Kahn's algorithm stops before placing all `V` vertices).
+- `BipartiteResult`: stores `isBipartite`, `colors[]` (`0` = Team Red, `1` = Team Blue), `vertexCount`, and `conflictEdgeId` (index of the same-color edge proving an odd cycle).
+
+#### `StepLog.h` & `StepLog.cpp`
+A manual growable array (`StepEntry* entries`) that records every algorithm step (`stepIndex`, `actionCode`, `edgeId`, `vertex`, `weight`, `extra`, `note`) so both unit tests and `ResultView` can inspect or replay what happened step by step without using `std::vector`. Action codes are plain `const int` values (`STEP_CONSIDER`, `STEP_ACCEPT`, `STEP_REJECT`, `STEP_PUSH`, `STEP_POP`, `STEP_COLOR`, `STEP_CONFLICT`, `STEP_DONE`).
+
+#### `min_heap.h` & `min_heap.cpp` (`PrimMinHeap`)
+A dedicated binary min-heap storing `HeapItem { int weight; int edgeId; int vertex; }` for Prim's algorithm (named `PrimMinHeap` so it does not collide with `MinHeap` used by Dijkstra in Level 2.1):
+```cpp
+bool PrimMinHeap::isBetter(const HeapItem& a, const HeapItem& b) const
+{
+    if (a.weight != b.weight) return a.weight < b.weight;
+    if (a.edgeId != b.edgeId) return a.edgeId < b.edgeId;
+    return a.vertex < b.vertex;
+}
+```
+- **Deterministic tie-breaking:** When two frontier crossing edges have the same weight, `isBetter` breaks ties by smaller `edgeId`, then smaller `vertex`, guaranteeing reproducible MST steps in both `Prim` and `LevelScreen::drawStatePanel32`.
+
+---
+
+### Act 3 & 4 Algorithms (`kruskalandunionfind`, `prim`, `kahns_algorithm`, `Bipartite_check`)
+
+#### `kruskalandunionfind.h` & `kruskalandunionfind.cpp`
+- **`UnionFind`:** Maintains `parent[]` and `rank[]` arrays. `find(x)` uses path compression (flattening every node along the path directly to the root), and `unite(a, b)` uses union-by-rank (attaching the shallower tree under the taller root) for near-`O(1)` amortized disjoint-set operations.
+- **`Kruskal::run(const Graph& g, StepLog* log)`:** Copies all edges into a dynamic array, sorts them using a deterministic insertion sort (`weight`, then `id`), and scans each edge:
+  - If `uf.find(u) != uf.find(v)`: accepts the edge into `MSTResult`, merges the two sets with `uf.unite(u, v)`, and adds `e.weight` to `totalWeight`.
+  - Otherwise: rejects the edge because both endpoints are already connected (adding it would create a cycle).
+
+#### `prim.h` & `prim.cpp`
+- **`Prim::run(const Graph& g, int startVertex, StepLog* log)`:** Starts with `inTree[startVertex] = true` and pushes all incident edges into a `PrimMinHeap`.
+- On each pop, if `inTree[item.vertex]` is already true (stale heap entry), it skips it; otherwise it adds `item.vertex` and `item.edgeId` to the MST and pushes all outgoing edges from `item.vertex` to unvisited neighbours.
+
+#### `kahns_algorithm.h` & `kahns_algorithm.cpp`
+- **`KahnTopoSort::run(const Graph& g, StepLog* log)`:** Computes `indegree[v]` for every vertex by counting incoming directed edges, pushes every vertex with `indegree == 0` into a manual circular/linear FIFO queue, and repeatedly pops a ready vertex `u`:
+  - Appends `u` to `result.order[]`.
+  - Decrements `indegree[v]` for each outgoing edge `u -> v`; whenever `indegree[v]` hits `0`, pushes `v` to the queue.
+- If `orderCount < V` when the queue empties, sets `result.hasCycle = true`.
+
+#### `Bipartite_check.h` & `Bipartite_check.cpp`
+- **`BipartiteChecker::run(const Graph& g, StepLog* log)`:** Loops over every vertex `s` (`0 .. V-1`) so disconnected graphs are handled completely. For each uncolored component, assigns `colors[s] = 0` and runs BFS:
+  - For every neighbour `v` of `u`, if `colors[v] == -1`, assigns `colors[v] = 1 - colors[u]` and enqueues `v`.
+  - If `colors[v] == colors[u]`, records `result.isBipartite = false` and `result.conflictEdgeId = e.id`.
+
+---
+
+### `LevelGames.h` & `LevelGames.cpp` (Act 3 & 4: Levels 3.1, 3.2, 4.1, 4.2)
+
+Contains the four interactive gameplay state machines (all pure C++, zero SFML includes, all wired into `LevelScreen` and `ResultView`):
+
+1. **`KruskalGame` (Level 3.1 — Build the Tunnel):**
+   - Sorts all edges at `start()` and steps through them one by one.
+   - Player calls `submitDecision(true)` (`ACCEPT`) or `submitDecision(false)` (`REJECT`).
+   - Checks `uf.find(u) != uf.find(v)` against the player's choice; wrong decisions add heat via `ScoreManager`, right decisions advance the edge cursor and update Union-Find sets.
+   - Supports `step()` (free single-edge guidance) and `run()` (auto-completes remaining edges, capping stars at 1).
+
+2. **`PrimGame` (Level 3.2 — Power the District):**
+   - Starts with `inTree[startVertex] = true`.
+   - Player clicks an edge on the graph, calling `submitEdge(edgeId)`.
+   - Validates that the edge crosses the cut (one endpoint in tree, one outside) and matches `getCheapestWeight()` (any tied minimum crossing edge is accepted).
+   - Wrong choices (internal edge, disconnected edge, or non-minimum crossing edge) add heat; valid picks grow the tree until `treeSize == V`.
+
+3. **`TopoGame` (Level 4.1 — Schedule the Heist):**
+   - Runs **two rounds**: Round A (`levels/level_4_1.json`, valid DAG) and Round B (`levels/level_4_1_trap.json`, directed cycle trap).
+   - Player clicks any blue vertex with `indegree == 0` (`submitVertex(v)`) to schedule it and decrement its neighbours' indegrees, or clicks `IMPOSSIBLE` (`claimImpossible()`) when no unplaced vertex has indegree 0.
+   - Finishing Round A automatically transitions the graph to Round B; detecting the cycle in Round B wins the level.
+
+4. **`BipartiteGame` (Level 4.2 — Crew Assignment):**
+   - Runs **two rounds**: Round A (`levels/level_4_2.json`, bipartite 4-cycle) and Round B (`levels/level_4_2_trap.json`, triangle odd cycle).
+   - Clicking a vertex calls `toggleVertexColor(v)` (`unassigned -> Red -> Blue -> unassigned`, free with no heat penalty) and highlights same-color edges live as `CONFLICT`.
+   - Pressing `SUBMIT TEAMS` calls `submitColoring(reason)`, which verifies via `Validator::validateBipartiteColoring(...)`; pressing `NOT BIPARTITE` calls `claimNotBipartite()`, verified against `BipartiteChecker::run(...)`.
+
+### Updated Shared Systems for Act 3 & 4
+- **`LevelManager`:** Renumbered `LEVEL_*` constants cleanly across all 10 campaign stops (`0..9`), adding `LEVEL_KRUSKAL = 4`, `LEVEL_PRIM = 5`, `LEVEL_KAHN = 6`, `LEVEL_BIPARTITE = 7`, `LEVEL_CUTPOINTS = 8`, `LEVEL_MAXFLOW = 9`, plus `expectedMst*`, `expectedTopo*`, and `expectedBipartite*` fields.
+- **`Validator`:** Cross-checks Act 3 MST levels with both Kruskal and Prim (`validateMSTAgreement` + `validateMST`), cross-checks Act 4.1 Kahn against independent 3-color DFS cycle detection (`hasDirectedCycleDFS`), and cross-checks Act 4.2 Bipartite against brute-force 2-coloring (`bruteForceBipartite`).
+- **`GraphRenderer`:** Added `EDGE_STATE_CANDIDATE = 6` (blue stroke) so Prim's non-minimum frontier crossing edges stand out visually from gold `[MIN]` edges and green accepted tree edges.
+- **`ResultView`, `LevelScreen`, and `main.cpp`:** Wired all 4 new levels into Mission Briefing instruction popups, HUD top/bottom bars, state panels, `ResultView::populate(...)`, `NEXT LEVEL` progression (unlocked when `status == STATUS_WON && stars >= 1`), persistent `campaign_progress.txt` star saving, and failure alarm audio switching (`isFailureScreenShown()`).
 
 ### Assets (`assets/`) & Runtime Files
 - `assets/fonts/BebasNeue-Regular.ttf` — main display font used across all screens.

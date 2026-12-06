@@ -133,6 +133,15 @@ void LevelData::initializeEmpty()
     expectedOptimalPathCount = 0;
     expectedNegativeCycle = false;
     trapFile = "";
+    expectedMstWeight = 0;
+    expectedMstEdges = nullptr;
+    expectedMstEdgesCount = 0;
+    expectedTopoOrder = nullptr;
+    expectedTopoOrderCount = 0;
+    expectedHasDirectedCycle = false;
+    expectedIsBipartite = true;
+    expectedBipartiteColors = nullptr;
+    expectedBipartiteColorsCount = 0;
     sink = -1;
     expectedBridges = nullptr;
     expectedBridgesCount = 0;
@@ -197,6 +206,22 @@ void LevelData::clear()
     expectedOptimalCost = 0;
     expectedNegativeCycle = false;
     trapFile = "";
+
+    delete[] expectedMstEdges;
+    expectedMstEdges = nullptr;
+    expectedMstEdgesCount = 0;
+
+    delete[] expectedTopoOrder;
+    expectedTopoOrder = nullptr;
+    expectedTopoOrderCount = 0;
+
+    delete[] expectedBipartiteColors;
+    expectedBipartiteColors = nullptr;
+    expectedBipartiteColorsCount = 0;
+
+    expectedMstWeight = 0;
+    expectedHasDirectedCycle = false;
+    expectedIsBipartite = true;
 
     delete[] expectedBridges;
     expectedBridges = nullptr;
@@ -291,6 +316,13 @@ void LevelData::copyFrom(const LevelData& other)
     trapFile = other.trapFile;
     copyIntArray(expectedDist, expectedDistCount, other.expectedDist, other.expectedDistCount);
     copyIntArray(expectedOptimalPath, expectedOptimalPathCount, other.expectedOptimalPath, other.expectedOptimalPathCount);
+
+    expectedMstWeight = other.expectedMstWeight;
+    expectedHasDirectedCycle = other.expectedHasDirectedCycle;
+    expectedIsBipartite = other.expectedIsBipartite;
+    copyIntArray(expectedMstEdges, expectedMstEdgesCount, other.expectedMstEdges, other.expectedMstEdgesCount);
+    copyIntArray(expectedTopoOrder, expectedTopoOrderCount, other.expectedTopoOrder, other.expectedTopoOrderCount);
+    copyIntArray(expectedBipartiteColors, expectedBipartiteColorsCount, other.expectedBipartiteColors, other.expectedBipartiteColorsCount);
 
     sink = other.sink;
     expectedMaxFlow = other.expectedMaxFlow;
@@ -480,6 +512,24 @@ void LevelData::setExpectedCutValue(int newCutValue)
 void LevelData::setExpectedCutSet(const int* newCutSet, int newCount)
 {
     copyIntArray(expectedCutSet, expectedCutSetCount, newCutSet, newCount);
+}
+
+void LevelData::setExpectedMst(int newWeight, const int* newEdges, int newCount)
+{
+    expectedMstWeight = newWeight;
+    copyIntArray(expectedMstEdges, expectedMstEdgesCount, newEdges, newCount);
+}
+
+void LevelData::setExpectedTopo(bool newHasCycle, const int* newOrder, int newCount)
+{
+    expectedHasDirectedCycle = newHasCycle;
+    copyIntArray(expectedTopoOrder, expectedTopoOrderCount, newOrder, newCount);
+}
+
+void LevelData::setExpectedBipartite(bool newIsBipartite, const int* newColors, int newCount)
+{
+    expectedIsBipartite = newIsBipartite;
+    copyIntArray(expectedBipartiteColors, expectedBipartiteColorsCount, newColors, newCount);
 }
 
 string LevelData::getId() const
@@ -725,6 +775,51 @@ const int* LevelData::getExpectedCutSet() const
 int LevelData::getExpectedCutSetCount() const
 {
     return expectedCutSetCount;
+}
+
+int LevelData::getExpectedMstWeight() const
+{
+    return expectedMstWeight;
+}
+
+const int* LevelData::getExpectedMstEdges() const
+{
+    return expectedMstEdges;
+}
+
+int LevelData::getExpectedMstEdgesCount() const
+{
+    return expectedMstEdgesCount;
+}
+
+const int* LevelData::getExpectedTopoOrder() const
+{
+    return expectedTopoOrder;
+}
+
+int LevelData::getExpectedTopoOrderCount() const
+{
+    return expectedTopoOrderCount;
+}
+
+bool LevelData::getExpectedHasDirectedCycle() const
+{
+    return expectedHasDirectedCycle;
+}
+
+bool LevelData::getExpectedIsBipartite() const
+{
+    return expectedIsBipartite;
+}
+
+const int* LevelData::getExpectedBipartiteColors() const
+{
+    return expectedBipartiteColors;
+}
+
+int LevelData::getExpectedBipartiteColorsCount() const
+{
+    return expectedBipartiteColorsCount;
 }
 
 // ===================== LevelManager =====================
@@ -1309,6 +1404,108 @@ LevelData* LevelManager::loadLevel(string path)
         level->setExpectedCutSet(cutSet, cutSetCount);
 
         delete[] cutSet;
+    }
+    else if (levelKind == LEVEL_KRUSKAL || levelKind == LEVEL_PRIM)
+    {
+        level->setLevelKind(levelKind);
+
+        int penalty = 1;
+        reader.readInt("mistakePenalty", 0, fullEnd, penalty);
+        level->setMistakePenalty(penalty);
+
+        int startV = 0;
+        if (levelKind == LEVEL_PRIM)
+        {
+            reader.readInt("startVertex", 0, fullEnd, startV);
+            if (!graph->hasVertex(startV))
+            {
+                cout << "LevelManager error: startVertex out of range in " << path << endl;
+                delete level;
+                return nullptr;
+            }
+        }
+        level->setStartVertex(startV);
+
+        int expWeight = 0;
+        if (!reader.readInt("expectedMstWeight", 0, fullEnd, expWeight))
+        {
+            cout << "LevelManager error: missing expectedMstWeight in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        int expEdgesCount = -1;
+        int* expEdges = reader.readIntArray("expectedMstEdges", 0, fullEnd, expEdgesCount);
+        if (expEdgesCount < 0)
+        {
+            delete[] expEdges;
+            cout << "LevelManager error: missing or malformed expectedMstEdges in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        level->setExpectedMst(expWeight, expEdges, expEdgesCount);
+        delete[] expEdges;
+    }
+    else if (levelKind == LEVEL_KAHN)
+    {
+        level->setLevelKind(LEVEL_KAHN);
+
+        int penalty = 1;
+        reader.readInt("mistakePenalty", 0, fullEnd, penalty);
+        level->setMistakePenalty(penalty);
+
+        bool expCycle = false;
+        if (!reader.readBool("expectedHasDirectedCycle", 0, fullEnd, expCycle))
+        {
+            cout << "LevelManager error: missing expectedHasDirectedCycle in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        string trapPath = "";
+        reader.readString("trapFile", 0, fullEnd, trapPath);
+        level->setTrapFile(trapPath);
+
+        int expOrdCount = -1;
+        int* expOrd = reader.readIntArray("expectedTopoOrder", 0, fullEnd, expOrdCount);
+        if (!expCycle && expOrdCount != vCount)
+        {
+            delete[] expOrd;
+            cout << "LevelManager error: missing or malformed expectedTopoOrder in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        level->setExpectedTopo(expCycle, expOrd, (expOrdCount > 0) ? expOrdCount : 0);
+        delete[] expOrd;
+    }
+    else if (levelKind == LEVEL_BIPARTITE)
+    {
+        level->setLevelKind(LEVEL_BIPARTITE);
+
+        int penalty = 1;
+        reader.readInt("mistakePenalty", 0, fullEnd, penalty);
+        level->setMistakePenalty(penalty);
+
+        bool expBip = true;
+        if (!reader.readBool("expectedIsBipartite", 0, fullEnd, expBip))
+        {
+            cout << "LevelManager error: missing expectedIsBipartite in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        string trapPath = "";
+        reader.readString("trapFile", 0, fullEnd, trapPath);
+        level->setTrapFile(trapPath);
+
+        int expColCount = -1;
+        int* expCol = reader.readIntArray("expectedBipartiteColors", 0, fullEnd, expColCount);
+        if (expBip && expColCount != vCount)
+        {
+            delete[] expCol;
+            cout << "LevelManager error: missing or malformed expectedBipartiteColors in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        level->setExpectedBipartite(expBip, expCol, (expColCount > 0) ? expColCount : 0);
+        delete[] expCol;
     }
     else
     {

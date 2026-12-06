@@ -3,16 +3,8 @@
 #include "LevelManager.h"
 #include "Validator.h"
 #include "ScoreManager.h"
+#include "Results.h"
 using namespace std;
-
-// status codes
-const int STATUS_PLAYING = 0;
-const int STATUS_WON = 1;
-const int STATUS_LOST = 2;
-
-// result codes
-const int ANSWER_WRONG = 0;
-const int ANSWER_CORRECT = 1;
 
 class Level1_1
 {

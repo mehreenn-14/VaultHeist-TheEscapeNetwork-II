@@ -4,6 +4,7 @@
 #include "Graph.h"
 #include "GraphAlgorithms.h"
 #include "LevelManager.h"
+#include "Results.h"
 using namespace std;
 
 class Validator
@@ -18,6 +19,7 @@ private:
     void markReachableSkippingEdge(Graph* graph, int start, int skipU, int skipV, bool* reachable) const;
     void markDirectedReachable(Graph* graph, int start, bool* reachable) const;
     bool findMinOutEdgeWeight(Graph* graph, int u, int v, int& outWeight) const;
+    bool dfsDirectedCycleHelper(Graph* graph, int u, int* state) const;
 
 public:
     Validator(){}
@@ -39,6 +41,14 @@ public:
     bool validateRoute(Graph* graph, int source, const int* route, int routeLength, int routeCost,int target = -1, const int* dist = nullptr) const;
     bool validateBellmanFordResult(Graph* graph, int source, const int* dist, bool negativeCycleFlag) const;
     bool hasNoDeadEnds(Graph* graph, int source, int target) const;
+
+    bool validateSpanningTree(Graph* graph, const int* edgeIds, int edgeCount, int claimedWeight, string& reason) const;
+    bool validateMST(Graph* graph, const MSTResult& res, string& reason) const;
+    bool validateMSTAgreement(const MSTResult& a, const MSTResult& b) const;
+    bool validateTopologicalOrder(Graph* graph, const int* order, int orderCount, string& reason) const;
+    bool hasDirectedCycleDFS(Graph* graph) const;
+    bool validateBipartiteColoring(Graph* graph, const int* color, string& reason) const;
+    int bruteForceBipartite(Graph* graph) const;
 
     // Cut-points and max-flow validation
     int countComponents(Graph* graph) const;

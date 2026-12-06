@@ -2,7 +2,7 @@
   "id": "5.2",
   "title": "Escape Capacity",
   "act": 5,
-  "kind": 5,
+  "kind": 9,
   "objective": "Push flow along shortest augmenting paths from Vault District to Airfield, then identify a minimum cut.",
   "maxHeat": 5,
   "mistakePenalty": 1,

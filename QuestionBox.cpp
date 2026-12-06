@@ -457,9 +457,9 @@ void QuestionBox::draw(sf::RenderWindow& window, const Level1_1* logic) const
     sf::Text hdr;
     hdr.setFont(*font);
     hdr.setString("QUESTION " + to_string(questionIndex + 1) + " OF " + to_string(totalQuestions));
-    unsigned int hSize = (unsigned int)(panelH * 0.085f);
-    if (hSize < 16) hSize = 16;
-    if (hSize > 24) hSize = 24;
+    unsigned int hSize = (unsigned int)(panelH * 0.105f);
+    if (hSize < 20) hSize = 20;
+    if (hSize > 28) hSize = 28;
     hdr.setCharacterSize(hSize);
     hdr.setLetterSpacing(3.0f);
     hdr.setFillColor(sf::Color(226, 30, 24));
@@ -467,9 +467,9 @@ void QuestionBox::draw(sf::RenderWindow& window, const Level1_1* logic) const
     window.draw(hdr);
 
     // Question prompt text
-    unsigned int qSize = (unsigned int)(panelH * 0.068f);
-    if (qSize < 14) qSize = 14;
-    if (qSize > 20) qSize = 20;
+    unsigned int qSize = (unsigned int)(panelH * 0.088f);
+    if (qSize < 19) qSize = 19;
+    if (qSize > 25) qSize = 25;
     float textBottom = panelY + 42.0f;
     drawWrappedText(window, questionText, panelX + pad, panelY + 10.0f + (float)hSize * 1.15f,
         innerW, qSize, sf::Color(246, 240, 234), textBottom);
@@ -495,9 +495,9 @@ void QuestionBox::draw(sf::RenderWindow& window, const Level1_1* logic) const
 
     if (howTo != "")
     {
-        unsigned int hintSize = (unsigned int)(panelH * 0.056f);
-        if (hintSize < 12) hintSize = 12;
-        if (hintSize > 16) hintSize = 16;
+        unsigned int hintSize = (unsigned int)(panelH * 0.072f);
+        if (hintSize < 16) hintSize = 16;
+        if (hintSize > 20) hintSize = 20;
         float hintBottom = textBottom;
         drawWrappedText(window, howTo, panelX + pad, textBottom + 3.0f,
             innerW, hintSize, sf::Color(255, 222, 130), hintBottom);
@@ -546,9 +546,9 @@ void QuestionBox::draw(sf::RenderWindow& window, const Level1_1* logic) const
             }
         }
 
-        unsigned int sSize = (unsigned int)(panelH * 0.064f);
-        if (sSize < 14) sSize = 14;
-        if (sSize > 19) sSize = 19;
+        unsigned int sSize = (unsigned int)(panelH * 0.080f);
+        if (sSize < 18) sSize = 18;
+        if (sSize > 24) sSize = 24;
         float dummyY = 0.0f;
         drawWrappedText(window, selText, panelX + pad + 10.0f, boxTop + 10.0f,
             innerW - 20.0f, sSize, sf::Color(255, 224, 120), dummyY);
@@ -639,9 +639,9 @@ void QuestionBox::draw(sf::RenderWindow& window, const Level1_1* logic) const
         }
         window.draw(fbBox);
 
-        unsigned int fbSize = (unsigned int)(panelH * 0.056f);
-        if (fbSize < 12) fbSize = 12;
-        if (fbSize > 16) fbSize = 16;
+        unsigned int fbSize = (unsigned int)(panelH * 0.072f);
+        if (fbSize < 16) fbSize = 16;
+        if (fbSize > 20) fbSize = 20;
         float dummyY = 0.0f;
         drawWrappedText(window, feedbackMessage, panelX + pad + 8.0f, fbY + 6.0f,
             fbW - 16.0f, fbSize, sf::Color(248, 244, 238), dummyY);
