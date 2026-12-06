@@ -2,6 +2,7 @@
 
 #include "Graph.h"
 #include "Results.h"
+#include "StepLog.h"
 using namespace std;
 
 const int INF = 1000000000;
@@ -46,3 +47,26 @@ public:
     // (each BFS costs O(V * V)).
     int edmondsKarp(Graph* graph, int source, int sink, FlowResult& result) const;
 };
+
+class UnionFind
+{
+public:
+    UnionFind(int n);
+    ~UnionFind();
+    UnionFind(const UnionFind&) = delete;
+    UnionFind& operator=(const UnionFind&) = delete;
+
+    int find(int x);
+    bool unionSets(int a, int b);
+
+private:
+    int* parent;
+    int* rank;
+    int size;
+};
+
+void mergeSortEdges(Edge* edges, int m);
+bool runKruskal(const Graph& g, MSTResult& result, StepLog& log);
+bool runPrim(const Graph& g, int startVertex, MSTResult& result, StepLog& log);
+bool runKahn(const Graph& g, TopoResult& result, StepLog& log);
+bool runBipartiteCheck(const Graph& g, BipartiteResult& result, StepLog& log);

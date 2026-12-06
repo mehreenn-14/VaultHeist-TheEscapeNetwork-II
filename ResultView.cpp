@@ -2,10 +2,6 @@
 #include "Validator.h"
 #include "GraphAlgorithms.h"
 #include "StepLog.h"
-#include "kruskalandunionfind.h"
-#include "prim.h"
-#include "kahns_algorithm.h"
-#include "Bipartite_check.h"
 #include <cmath>
 using namespace std;
 

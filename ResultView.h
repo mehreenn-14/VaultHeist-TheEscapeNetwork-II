@@ -7,9 +7,12 @@
 #include "Level1_2.h"
 #include "Level2_1.h"
 #include "Level2_2.h"
+#include "Level3_1.h"
+#include "Level3_2.h"
+#include "Level4_1.h"
+#include "Level4_2.h"
 #include "Level5_1.h"
 #include "Level5_2.h"
-#include "LevelGames.h"
 using namespace std;
 
 const int RESULT_NONE = 0;

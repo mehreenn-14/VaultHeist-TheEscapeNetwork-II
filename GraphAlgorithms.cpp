@@ -1,6 +1,7 @@
 #include "GraphAlgorithms.h"
 #include "MinHeap.h"
 #include <iostream>
+#include <string>
 using namespace std;
 
 // standard BFS from start using a queue
@@ -936,4 +937,480 @@ int GraphAlgorithms::edmondsKarp(Graph* graph, int source, int sink, FlowResult&
     delete[] queue;
 
     return flowValue;
+}
+
+UnionFind::UnionFind(int n)
+{
+    size = (n > 0) ? n : 0;
+    int allocSize = (size > 0) ? size : 1;
+    parent = new int[allocSize];
+    rank = new int[allocSize];
+    for (int i = 0; i < size; i++)
+    {
+        parent[i] = i;
+        rank[i] = 1;
+    }
+}
+
+UnionFind::~UnionFind()
+{
+    delete[] parent;
+    delete[] rank;
+}
+
+// find set root with path compression
+int UnionFind::find(int x)
+{
+    if (x < 0 || x >= size)
+    {
+        return -1;
+    }
+    if (parent[x] != x)
+    {
+        parent[x] = find(parent[x]);
+    }
+    return parent[x];
+}
+
+// merge two sets by rank, returning false if already connected
+bool UnionFind::unionSets(int a, int b)
+{
+    int roota = find(a);
+    int rootb = find(b);
+    if (roota == -1 || rootb == -1 || roota == rootb)
+    {
+        return false;
+    }
+
+    if (rank[roota] < rank[rootb])
+    {
+        parent[roota] = rootb;
+    }
+    else if (rank[roota] > rank[rootb])
+    {
+        parent[rootb] = roota;
+    }
+    else
+    {
+        parent[rootb] = roota;
+        rank[roota]++;
+    }
+    return true;
+}
+
+static void mergeHalves(Edge* edges, Edge* temp, int lo, int mid, int hi)
+{
+    int i = lo;
+    int j = mid;
+    int k = lo;
+    while (i < mid && j < hi)
+    {
+        if (edges[i].weight <= edges[j].weight)
+        {
+            temp[k] = edges[i];
+            i = i + 1;
+        }
+        else
+        {
+            temp[k] = edges[j];
+            j = j + 1;
+        }
+        k = k + 1;
+    }
+    while (i < mid) { temp[k] = edges[i]; i = i + 1; k = k + 1; }
+    while (j < hi) { temp[k] = edges[j]; j = j + 1; k = k + 1; }
+    for (int x = lo; x < hi; x++)
+    {
+        edges[x] = temp[x];
+    }
+}
+
+static void mergeSortRange(Edge* edges, Edge* temp, int lo, int hi)
+{
+    if (hi - lo < 2) return;
+    int mid = lo + (hi - lo) / 2;
+    mergeSortRange(edges, temp, lo, mid);
+    mergeSortRange(edges, temp, mid, hi);
+    mergeHalves(edges, temp, lo, mid, hi);
+}
+
+// stable merge sort on edges by weight
+void mergeSortEdges(Edge* edges, int m)
+{
+    if (edges == nullptr || m < 2) return;
+    Edge* temp = new Edge[m];
+    mergeSortRange(edges, temp, 0, m);
+    delete[] temp;
+}
+
+// Kruskal MST using sorted edges and Union-Find
+bool runKruskal(const Graph& g, MSTResult& result, StepLog& log)
+{
+    int m = g.getEdgeCount();
+    int n = g.getVertexCount();
+
+    Edge* edges = new Edge[m > 0 ? m : 1];
+    for (int i = 0; i < m; i++)
+    {
+        edges[i] = g.getEdge(i);
+    }
+
+    mergeSortEdges(edges, m);
+
+    UnionFind uf(n);
+    result.reset(m);
+
+    int totalCost = 0;
+    int count = 0;
+
+    for (int i = 0; i < m; i++)
+    {
+        int u = edges[i].from;
+        int v = edges[i].to;
+        int w = edges[i].weight;
+
+        if (uf.unionSets(u, v))
+        {
+            log.add(Step::ACCEPT_EDGE, edges[i].id, -1, w,
+                to_string(u) + " - " + to_string(v) + " weight " + to_string(w) + " ACCEPT");
+            result.edgeIds[result.edgeCount] = edges[i].id;
+            result.edgeCount = result.edgeCount + 1;
+            totalCost = totalCost + w;
+            count = count + 1;
+            if (n > 0 && count == n - 1)
+            {
+                break;
+            }
+        }
+        else
+        {
+            log.add(Step::REJECT_EDGE, edges[i].id, -1, w,
+                to_string(u) + " - " + to_string(v) + " weight " + to_string(w) + " REJECT");
+        }
+    }
+
+    result.totalWeight = totalCost;
+    result.isSpanningTree = (n > 0 && count == n - 1);
+    log.add(Step::DONE, -1, -1, totalCost, "Total Cost = " + to_string(totalCost));
+
+    delete[] edges;
+    return result.isSpanningTree;
+}
+
+static void pushCrossingEdges(const Graph& g, int u, const bool* visited, MinHeap& heap)
+{
+    int outCount = g.getOutCount(u);
+    for (int i = 0; i < outCount; i++)
+    {
+        int neighbor = g.getOutNeighbour(u, i);
+        if (!visited[neighbor])
+        {
+            int edgeIdx = g.getOutEdgeIndex(u, i);
+            HeapItem item;
+            item.weight = g.getEdge(edgeIdx).weight;
+            item.edgeId = edgeIdx;
+            item.vertex = neighbor;
+            heap.push(item);
+        }
+    }
+}
+
+// Prim MST growing outward from startVertex with a min-heap
+bool runPrim(const Graph& g, int startVertex, MSTResult& result, StepLog& log)
+{
+    int m = g.getEdgeCount();
+    int n = g.getVertexCount();
+
+    result.reset(m);
+    if (startVertex < 0 || startVertex >= n)
+    {
+        return false;
+    }
+
+    bool* visited = new bool[n];
+    for (int i = 0; i < n; i++)
+    {
+        visited[i] = false;
+    }
+
+    visited[startVertex] = true;
+    log.add(Step::ADD_VERTEX, startVertex, -1, 0, "Start from node " + to_string(startVertex));
+    int totalCost = 0;
+    int count = 0;
+
+    MinHeap heap;
+    pushCrossingEdges(g, startVertex, visited, heap);
+
+    while (count < n - 1)
+    {
+        HeapItem best;
+        bool found = false;
+        while (heap.pop(best))
+        {
+            if (!visited[best.vertex])
+            {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+        {
+            break;
+        }
+
+        int minIndex = best.edgeId;
+        Edge chosenEdge = g.getEdge(minIndex);
+        int u = chosenEdge.from;
+        int v = chosenEdge.to;
+        int w = chosenEdge.weight;
+
+        log.add(Step::ACCEPT_EDGE, chosenEdge.id, -1, w,
+            to_string(u) + " - " + to_string(v) + " weight " + to_string(w) + " ACCEPT");
+        result.edgeIds[result.edgeCount] = chosenEdge.id;
+        result.edgeCount = result.edgeCount + 1;
+        totalCost = totalCost + w;
+        count = count + 1;
+
+        int newVertex = best.vertex;
+        visited[newVertex] = true;
+        log.add(Step::ADD_VERTEX, newVertex, minIndex, 0,
+            "Node " + to_string(newVertex) + " joins the tree");
+
+        pushCrossingEdges(g, newVertex, visited, heap);
+    }
+
+    result.totalWeight = totalCost;
+    result.isSpanningTree = (count == n - 1);
+    if (result.isSpanningTree)
+    {
+        log.add(Step::DONE, -1, -1, totalCost, "Total Cost = " + to_string(totalCost));
+    }
+    else
+    {
+        log.add(Step::DONE, -1, -1, totalCost,
+            "No crossing edge left - graph is disconnected, tree is incomplete (Total Cost = " + to_string(totalCost) + ")");
+    }
+
+    delete[] visited;
+    return result.isSpanningTree;
+}
+
+// Kahn topological sort with cycle detection on directed graphs
+bool runKahn(const Graph& g, TopoResult& result, StepLog& log)
+{
+    int n = g.getVertexCount();
+    int m = g.getEdgeCount();
+
+    result.reset(n);
+
+    int* indegree = new int[n > 0 ? n : 1];
+    for (int i = 0; i < n; i++)
+    {
+        indegree[i] = 0;
+    }
+
+    for (int i = 0; i < m; i++)
+    {
+        Edge e = g.getEdge(i);
+        if (!e.directed)
+        {
+            result.hasCycle = true;
+            log.add(Step::CYCLE_FOUND, -1, -1, 0,
+                "Impossible! Topological sort requires a directed graph.");
+            delete[] indegree;
+            return false;
+        }
+        if (e.to >= 0 && e.to < n)
+        {
+            indegree[e.to] = indegree[e.to] + 1;
+        }
+    }
+    for (int i = 0; i < n; i++)
+    {
+        log.add(Step::INDEGREE, i, -1, indegree[i],
+            "Indegree of " + to_string(i) + " = " + to_string(indegree[i]));
+    }
+
+    int* q = new int[n > 0 ? n : 1];
+    int front = 0;
+    int rear = 0;
+
+    for (int i = 0; i < n; i++)
+    {
+        if (indegree[i] == 0)
+        {
+            q[rear] = i;
+            rear = rear + 1;
+            log.add(Step::ENQUEUE, i, -1, 0, "Queue <- " + to_string(i));
+        }
+    }
+
+    int* answer = result.order;
+    int count = 0;
+
+    while (front < rear)
+    {
+        int u = q[front];
+        front = front + 1;
+
+        answer[count] = u;
+        count = count + 1;
+        log.add(Step::DEQUEUE, u, -1, 0, "Place " + to_string(u) + " in order");
+
+        int outCount = g.getOutCount(u);
+        for (int idx = 0; idx < outCount; idx++)
+        {
+            int edgeIdx = g.getOutEdgeIndex(u, idx);
+            Edge e = g.getEdge(edgeIdx);
+            if (e.directed && e.from == u)
+            {
+                int v = e.to;
+                indegree[v] = indegree[v] - 1;
+                log.add(Step::INDEGREE, v, u, indegree[v],
+                    "Indegree of " + to_string(v) + " drops to " + to_string(indegree[v]));
+
+                if (indegree[v] == 0)
+                {
+                    q[rear] = v;
+                    rear = rear + 1;
+                    log.add(Step::ENQUEUE, v, -1, 0, "Queue <- " + to_string(v));
+                }
+            }
+        }
+    }
+
+    result.count = count;
+
+    if (count < n)
+    {
+        result.hasCycle = true;
+        log.add(Step::CYCLE_FOUND, -1, -1, count, "Impossible! Cycle exists.");
+    }
+    else
+    {
+        result.hasCycle = false;
+        log.add(Step::DONE, -1, -1, count, "Valid order found.");
+    }
+
+    delete[] indegree;
+    delete[] q;
+    return !result.hasCycle;
+}
+
+// BFS 2-coloring across all components to test if graph is bipartite
+bool runBipartiteCheck(const Graph& g, BipartiteResult& result, StepLog& log)
+{
+    int n = g.getVertexCount();
+    int m = g.getEdgeCount();
+
+    result.reset(n);
+
+    int* offset = new int[n + 1];
+    for (int i = 0; i <= n; i++) offset[i] = 0;
+    for (int i = 0; i < m; i++)
+    {
+        Edge e = g.getEdge(i);
+        if (e.from >= 0 && e.from < n && e.to >= 0 && e.to < n)
+        {
+            offset[e.from + 1]++;
+            offset[e.to + 1]++;
+        }
+    }
+    for (int i = 0; i < n; i++) offset[i + 1] = offset[i + 1] + offset[i];
+
+    int* fill = new int[n > 0 ? n : 1];
+    for (int i = 0; i < n; i++) fill[i] = offset[i];
+
+    int* nbr = new int[2 * m > 0 ? 2 * m : 1];
+    int* nbrEdge = new int[2 * m > 0 ? 2 * m : 1];
+    for (int i = 0; i < m; i++)
+    {
+        Edge e = g.getEdge(i);
+        if (e.from >= 0 && e.from < n && e.to >= 0 && e.to < n)
+        {
+            nbr[fill[e.from]] = e.to;
+            nbrEdge[fill[e.from]] = i;
+            fill[e.from]++;
+
+            nbr[fill[e.to]] = e.from;
+            nbrEdge[fill[e.to]] = i;
+            fill[e.to]++;
+        }
+    }
+
+    int* color = result.color;
+    int* q = new int[n > 0 ? n : 1];
+    int front = 0;
+    int rear = 0;
+
+    bool isBipartite = true;
+
+    for (int start = 0; start < n; start++)
+    {
+        if (!isBipartite)
+        {
+            break;
+        }
+        if (color[start] != -1)
+        {
+            continue;
+        }
+
+        color[start] = 0;
+        log.add(Step::COLOR_VERTEX, start, -1, 0,
+            "Start BFS: node " + to_string(start) + " = Red (0)");
+        front = 0;
+        rear = 0;
+        q[rear] = start;
+        rear = rear + 1;
+
+        while (front < rear && isBipartite)
+        {
+            int u = q[front];
+            front = front + 1;
+
+            for (int k = offset[u]; k < offset[u + 1]; k++)
+            {
+                int v = nbr[k];
+                int edgeIdx = nbrEdge[k];
+
+                if (color[v] == -1)
+                {
+                    color[v] = (color[u] == 0) ? 1 : 0;
+                    log.add(Step::COLOR_VERTEX, v, u, color[v],
+                        "Node " + to_string(v) + " = " + (color[v] == 0 ? "Red (0)" : "Blue (1)")
+                        + " (opposite of " + to_string(u) + ")");
+                    q[rear] = v;
+                    rear = rear + 1;
+                }
+                else if (color[v] == color[u])
+                {
+                    Edge conflictEdge = g.getEdge(edgeIdx);
+                    log.add(Step::CONFLICT, conflictEdge.id, -1, color[u],
+                        "Conflict! Edge " + to_string(u) + " - " + to_string(v)
+                        + " has same colour " + to_string(color[u]));
+                    result.conflictEdgeId = conflictEdge.id;
+                    isBipartite = false;
+                    break;
+                }
+            }
+        }
+    }
+
+    result.isBipartite = isBipartite;
+    if (isBipartite)
+    {
+        log.add(Step::DONE, -1, -1, 0, "Bipartite = YES");
+    }
+    else
+    {
+        log.add(Step::DONE, -1, -1, 0, "Bipartite = NO, assignment impossible");
+    }
+
+    delete[] q;
+    delete[] offset;
+    delete[] fill;
+    delete[] nbr;
+    delete[] nbrEdge;
+    return isBipartite;
 }
