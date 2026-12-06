@@ -7,6 +7,8 @@
 #include "Level1_2.h"
 #include "Level2_1.h"
 #include "Level2_2.h"
+#include "Level5_1.h"
+#include "Level5_2.h"
 #include "GraphRenderer.h"
 #include "RepresentationViewer.h"
 #include "QuestionBox.h"
@@ -58,6 +60,8 @@ private:
     Level1_2* logic12;
     Level2_1* logic21;
     Level2_2* logic22;
+    Level5_1* logic51;
+    Level5_2* logic52;
     Graph* lastRenderedGraph22;
     int currentLevelKind;
 
@@ -101,6 +105,24 @@ private:
     sf::Text noButtonText22;
     bool noHovered22;
 
+    // Level 5.1 SUBMIT button
+    sf::RectangleShape submitButton51;
+    sf::Text submitButtonText51;
+    bool submitHovered51;
+
+    // Level 5.2 buttons (PUSH FLOW, CLEAR PATH, SUBMIT)
+    sf::RectangleShape pushButton52;
+    sf::Text pushButtonText52;
+    bool pushHovered52;
+
+    sf::RectangleShape clearButton52;
+    sf::Text clearButtonText52;
+    bool clearHovered52;
+
+    sf::RectangleShape submitButton52;
+    sf::Text submitButtonText52;
+    bool submitHovered52;
+
     int feedbackState2;
 
     int action;
@@ -120,6 +142,8 @@ private:
     void updateControlButtons12();
     void updateControlButtons21();
     void updateControlButtons22();
+    void updateControlButtons51();
+    void updateControlButtons52();
     void centerText(sf::Text& text, float x, float y) const;
     void drawFittedText(sf::RenderWindow& window, string text, float cx, float cy, float maxW, unsigned int baseSize, sf::Color color) const;
     void drawWrappedText(sf::RenderWindow& window, string text, float x, float y, float maxW, unsigned int charSize, sf::Color color, float& outBottomY) const;
@@ -127,13 +151,19 @@ private:
     void syncVisuals12();
     void syncVisuals21();
     void syncVisuals22();
+    void syncVisuals51();
+    void syncVisuals52();
     void drawTopBar(sf::RenderWindow& window) const;
     void drawPhaseBanner12(sf::RenderWindow& window) const;
     void drawPhaseBanner21(sf::RenderWindow& window) const;
     void drawPhaseBanner22(sf::RenderWindow& window) const;
+    void drawPhaseBanner51(sf::RenderWindow& window) const;
+    void drawPhaseBanner52(sf::RenderWindow& window) const;
     void drawStatePanel12(sf::RenderWindow& window) const;
     void drawStatePanel21(sf::RenderWindow& window) const;
     void drawStatePanel22(sf::RenderWindow& window) const;
+    void drawStatePanel51(sf::RenderWindow& window) const;
+    void drawStatePanel52(sf::RenderWindow& window) const;
     void drawBottomBar(sf::RenderWindow& window) const;
     void drawErrorOverlay(sf::RenderWindow& window) const;
 
@@ -160,6 +190,8 @@ public:
     void startLevel(LevelData* newData, Level1_2* newLogic);
     void startLevel(LevelData* newData, Level2_1* newLogic);
     void startLevel(LevelData* newDataRoundA, LevelData* newDataRoundB, Level2_2* newLogic);
+    void startLevel(LevelData* newData, Level5_1* newLogic);
+    void startLevel(LevelData* newData, Level5_2* newLogic);
     void showError(string newErrorMessage);
 
     void handleEvent(const sf::Event& event, const sf::RenderWindow& window);

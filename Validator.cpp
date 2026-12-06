@@ -916,6 +916,361 @@ bool Validator::hasNoDeadEnds(Graph* graph, int source, int target) const
     return ok;
 }
 
+int Validator::countComponents(Graph* graph) const
+{
+    if (graph == nullptr || graph->getVertexCount() <= 0)
+    {
+        return 0;
+    }
+
+    int V = graph->getVertexCount();
+    bool* visited = new bool[V];
+    int* queue = new int[V];
+    for (int i = 0; i < V; i++)
+    {
+        visited[i] = false;
+    }
+
+    int count = 0;
+    for (int start = 0; start < V; start++)
+    {
+        if (visited[start])
+        {
+            continue;
+        }
+
+        // Plain BFS over this connected component
+        int front = 0;
+        int rear = 0;
+        queue[rear] = start;
+        rear++;
+        visited[start] = true;
+
+        while (front < rear)
+        {
+            int current = queue[front];
+            front++;
+
+            int deg = graph->getNeighbourCount(current);
+            for (int i = 0; i < deg; i++)
+            {
+                int nb = graph->getNeighbour(current, i);
+                if (graph->hasVertex(nb) && !visited[nb])
+                {
+                    visited[nb] = true;
+                    queue[rear] = nb;
+                    rear++;
+                }
+            }
+        }
+        count++;
+    }
+
+    delete[] visited;
+    delete[] queue;
+    return count;
+}
+
+int Validator::countWithoutVertex(Graph* graph, int v) const
+{
+    if (graph == nullptr || graph->getVertexCount() <= 0)
+    {
+        return 0;
+    }
+
+    int V = graph->getVertexCount();
+    bool* visited = new bool[V];
+    int* queue = new int[V];
+    for (int i = 0; i < V; i++)
+    {
+        visited[i] = false;
+    }
+
+    int count = 0;
+    for (int start = 0; start < V; start++)
+    {
+        if (start == v || visited[start])
+        {
+            continue;
+        }
+
+        // Plain BFS skipping the removed district v
+        int front = 0;
+        int rear = 0;
+        queue[rear] = start;
+        rear++;
+        visited[start] = true;
+
+        while (front < rear)
+        {
+            int current = queue[front];
+            front++;
+
+            int deg = graph->getNeighbourCount(current);
+            for (int i = 0; i < deg; i++)
+            {
+                int nb = graph->getNeighbour(current, i);
+                if (nb == v)
+                {
+                    continue;
+                }
+                if (graph->hasVertex(nb) && !visited[nb])
+                {
+                    visited[nb] = true;
+                    queue[rear] = nb;
+                    rear++;
+                }
+            }
+        }
+        count++;
+    }
+
+    delete[] visited;
+    delete[] queue;
+    return count;
+}
+
+int Validator::countWithoutEdge(Graph* graph, int e) const
+{
+    if (graph == nullptr || graph->getVertexCount() <= 0)
+    {
+        return 0;
+    }
+
+    int V = graph->getVertexCount();
+    bool* visited = new bool[V];
+    int* queue = new int[V];
+    for (int i = 0; i < V; i++)
+    {
+        visited[i] = false;
+    }
+
+    int count = 0;
+    for (int start = 0; start < V; start++)
+    {
+        if (visited[start])
+        {
+            continue;
+        }
+
+        // Plain BFS skipping the removed street e
+        int front = 0;
+        int rear = 0;
+        queue[rear] = start;
+        rear++;
+        visited[start] = true;
+
+        while (front < rear)
+        {
+            int current = queue[front];
+            front++;
+
+            int deg = graph->getNeighbourCount(current);
+            for (int i = 0; i < deg; i++)
+            {
+                int edgeIdx = graph->getOutEdgeIndex(current, i);
+                if (edgeIdx == e)
+                {
+                    continue;
+                }
+                int nb = graph->getNeighbour(current, i);
+                if (graph->hasVertex(nb) && !visited[nb])
+                {
+                    visited[nb] = true;
+                    queue[rear] = nb;
+                    rear++;
+                }
+            }
+        }
+        count++;
+    }
+
+    delete[] visited;
+    delete[] queue;
+    return count;
+}
+
+bool Validator::checkCutPoints(Graph* graph, CutResult& result) const
+{
+    if (graph == nullptr || graph->getVertexCount() <= 0)
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+    if (result.getVertexCount() != V || result.getEdgeCount() != E)
+    {
+        return false;
+    }
+
+    int baseComps = countComponents(graph);
+
+    // Every street is a bridge iff removing it increases the number of components
+    for (int e = 0; e < E; e++)
+    {
+        bool removedSplits = (countWithoutEdge(graph, e) > baseComps);
+        if (removedSplits != result.getIsBridge(e))
+        {
+            return false;
+        }
+    }
+
+    // Every district is a cut vertex iff removing it increases the number of components
+    for (int v = 0; v < V; v++)
+    {
+        bool removedSplits = (countWithoutVertex(graph, v) > baseComps);
+        if (removedSplits != result.getIsCutVertex(v))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+int Validator::cutValue(Graph* graph, const bool side[]) const
+{
+    if (graph == nullptr || side == nullptr)
+    {
+        return 0;
+    }
+
+    int E = graph->getEdgeCount();
+    int total = 0;
+    for (int i = 0; i < E; i++)
+    {
+        Edge e = graph->getEdge(i);
+        if (!graph->hasVertex(e.from) || !graph->hasVertex(e.to))
+        {
+            continue;
+        }
+        if (side[e.from] && !side[e.to])
+        {
+            total = total + e.capacity;
+        }
+        if (!e.directed && side[e.to] && !side[e.from])
+        {
+            total = total + e.capacity;
+        }
+    }
+    return total;
+}
+
+bool Validator::checkMaxFlow(Graph* graph, int source, int sink, FlowResult& result) const
+{
+    if (graph == nullptr || !graph->hasVertex(source) || !graph->hasVertex(sink) || source == sink)
+    {
+        return false;
+    }
+
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+    if (result.getVertexCount() != V || result.flow == nullptr || result.cutSet == nullptr || result.maxFlow < 0)
+    {
+        return false;
+    }
+
+    // Build capacity matrix independently from the graph's streets
+    int** cap = new int*[V];
+    for (int i = 0; i < V; i++)
+    {
+        cap[i] = new int[V];
+        for (int j = 0; j < V; j++)
+        {
+            cap[i][j] = 0;
+        }
+    }
+    for (int i = 0; i < E; i++)
+    {
+        Edge e = graph->getEdge(i);
+        if (graph->hasVertex(e.from) && graph->hasVertex(e.to) && e.capacity > 0)
+        {
+            cap[e.from][e.to] = cap[e.from][e.to] + e.capacity;
+            if (!e.directed && e.from != e.to)
+            {
+                cap[e.to][e.from] = cap[e.to][e.from] + e.capacity;
+            }
+        }
+    }
+
+    bool ok = true;
+
+    // (1) Capacity constraints: 0 <= flow <= capacity on every pair (u, v)
+    for (int u = 0; u < V && ok; u++)
+    {
+        for (int v = 0; v < V; v++)
+        {
+            int f = result.flow[u][v];
+            if (f < 0 || f > cap[u][v])
+            {
+                ok = false;
+                break;
+            }
+        }
+    }
+
+    // (2) Flow conservation at every intermediate district (inflow == outflow)
+    for (int v = 0; v < V && ok; v++)
+    {
+        if (v == source || v == sink)
+        {
+            continue;
+        }
+        int inflow = 0;
+        int outflow = 0;
+        for (int u = 0; u < V; u++)
+        {
+            inflow = inflow + result.flow[u][v];
+            outflow = outflow + result.flow[v][u];
+        }
+        if (inflow != outflow)
+        {
+            ok = false;
+        }
+    }
+
+    // (3) Net outflow from source equals maxFlow and equals net inflow into sink
+    if (ok)
+    {
+        int srcOut = 0;
+        int srcIn = 0;
+        int snkOut = 0;
+        int snkIn = 0;
+        for (int u = 0; u < V; u++)
+        {
+            srcOut = srcOut + result.flow[source][u];
+            srcIn = srcIn + result.flow[u][source];
+            snkOut = snkOut + result.flow[sink][u];
+            snkIn = snkIn + result.flow[u][sink];
+        }
+        if (srcOut - srcIn != result.maxFlow || snkIn - snkOut != result.maxFlow)
+        {
+            ok = false;
+        }
+    }
+
+    // (4) Source is in cutSet, sink is not, and cutValue(cutSet) == maxFlow
+    if (ok)
+    {
+        if (!result.cutSet[source] || result.cutSet[sink])
+        {
+            ok = false;
+        }
+        else if (cutValue(graph, result.cutSet) != result.maxFlow)
+        {
+            ok = false;
+        }
+    }
+
+    for (int i = 0; i < V; i++)
+    {
+        delete[] cap[i];
+    }
+    delete[] cap;
+    return ok;
+}
+
 bool Validator::validateLevel(LevelData* levelData) const
 {
     string reason = "";
@@ -1247,6 +1602,172 @@ bool Validator::validateLevel(LevelData* levelData, string& errorReason) const
 
         delete[] dist;
         delete[] previous;
+
+        if (!ok)
+        {
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        return true;
+    }
+
+    if (levelData->getLevelKind() == LEVEL_CUTPOINTS)
+    {
+        int V = graph->getVertexCount();
+        int E = graph->getEdgeCount();
+        int startV = levelData->getStart();
+        if (!graph->hasVertex(startV))
+        {
+            errorReason = "Cut-points start vertex is out of range.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        GraphAlgorithms algos;
+        CutResult cutRes(V, E);
+        algos.findCutPoints(graph, cutRes);
+
+        bool ok = true;
+        if (!checkCutPoints(graph, cutRes))
+        {
+            errorReason = "Computed bridges or cut vertices failed removal check.";
+            ok = false;
+        }
+
+        if (ok && !arraysEqual(cutRes.disc, V, levelData->getExpectedDisc(), levelData->getExpectedDiscCount()))
+        {
+            errorReason = "Expected disc array in JSON does not match DFS discovery times.";
+            ok = false;
+        }
+
+        if (ok && !arraysEqual(cutRes.low, V, levelData->getExpectedLow(), levelData->getExpectedLowCount()))
+        {
+            errorReason = "Expected low array in JSON does not match DFS low-link values.";
+            ok = false;
+        }
+
+        int* actualBridges = (E > 0) ? new int[E] : nullptr;
+        int actualBridgeCount = 0;
+        for (int e = 0; e < E; e++)
+        {
+            if (cutRes.getIsBridge(e))
+            {
+                actualBridges[actualBridgeCount] = e;
+                actualBridgeCount++;
+            }
+        }
+        if (ok && !setsEqual(actualBridges, actualBridgeCount,
+            levelData->getExpectedBridges(), levelData->getExpectedBridgesCount()))
+        {
+            errorReason = "Expected bridges in JSON do not match computed bridges.";
+            ok = false;
+        }
+        delete[] actualBridges;
+
+        int* actualCuts = new int[V];
+        int actualCutCount = 0;
+        for (int v = 0; v < V; v++)
+        {
+            if (cutRes.getIsCutVertex(v))
+            {
+                actualCuts[actualCutCount] = v;
+                actualCutCount++;
+            }
+        }
+        if (ok && !setsEqual(actualCuts, actualCutCount,
+            levelData->getExpectedCutVertices(), levelData->getExpectedCutVerticesCount()))
+        {
+            errorReason = "Expected cut vertices in JSON do not match computed cut vertices.";
+            ok = false;
+        }
+        delete[] actualCuts;
+
+        if (!ok)
+        {
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+        return true;
+    }
+
+    if (levelData->getLevelKind() == LEVEL_MAXFLOW)
+    {
+        int V = graph->getVertexCount();
+        int src = levelData->getSource();
+        int snk = levelData->getSink();
+        if (!graph->hasVertex(src) || !graph->hasVertex(snk) || src == snk)
+        {
+            errorReason = "Max-flow source or sink vertex is out of range.";
+            cout << "Validation failed: " << errorReason << endl;
+            return false;
+        }
+
+        GraphAlgorithms algos;
+        FlowResult flowRes(V);
+        int computedFlow = algos.edmondsKarp(graph, src, snk, flowRes);
+
+        bool ok = true;
+        if (!checkMaxFlow(graph, src, snk, flowRes))
+        {
+            errorReason = "Computed Edmonds-Karp flow failed max-flow / min-cut validation.";
+            ok = false;
+        }
+        else if (computedFlow != levelData->getExpectedMaxFlow())
+        {
+            errorReason = "Expected max flow in JSON does not match computed maximum flow.";
+            ok = false;
+        }
+        else if (levelData->getExpectedCutValue() != computedFlow)
+        {
+            errorReason = "Expected cut value in JSON does not equal computed maximum flow.";
+            ok = false;
+        }
+
+        // Verify expectedCutSet matches the computed min cut and has expectedCutValue
+        if (ok)
+        {
+            const int* expCut = levelData->getExpectedCutSet();
+            int expCutCount = levelData->getExpectedCutSetCount();
+            bool* expSide = new bool[V];
+            for (int i = 0; i < V; i++)
+            {
+                expSide[i] = false;
+            }
+            for (int i = 0; i < expCutCount; i++)
+            {
+                if (!graph->hasVertex(expCut[i]))
+                {
+                    ok = false;
+                    errorReason = "Expected cut set contains an out-of-range district.";
+                    break;
+                }
+                expSide[expCut[i]] = true;
+            }
+            if (ok && (!expSide[src] || expSide[snk] || cutValue(graph, expSide) != levelData->getExpectedCutValue()))
+            {
+                ok = false;
+                errorReason = "Expected cut set in JSON does not produce expectedCutValue.";
+            }
+
+            int* actualCut = new int[V];
+            int actualCutCount = 0;
+            for (int v = 0; v < V; v++)
+            {
+                if (flowRes.isInCut(v))
+                {
+                    actualCut[actualCutCount] = v;
+                    actualCutCount++;
+                }
+            }
+            if (ok && !setsEqual(actualCut, actualCutCount, expCut, expCutCount))
+            {
+                ok = false;
+                errorReason = "Expected cut set in JSON does not match computed min-cut source side.";
+            }
+
+            delete[] expSide;
+            delete[] actualCut;
+        }
 
         if (!ok)
         {

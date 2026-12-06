@@ -7,6 +7,8 @@
 #include "Level1_2.h"
 #include "Level2_1.h"
 #include "Level2_2.h"
+#include "Level5_1.h"
+#include "Level5_2.h"
 using namespace std;
 
 // Result view action codes (plain const int, no enums)
@@ -74,6 +76,8 @@ public:
     void populate(const Level1_2* logic12);
     void populate(const Level2_1* logic21);
     void populate(const Level2_2* logic22);
+    void populate(const Level5_1* logic51);
+    void populate(const Level5_2* logic52);
 
     int handleEvent(const sf::Event& event, const sf::RenderWindow& window);
     void draw(sf::RenderWindow& window) const;

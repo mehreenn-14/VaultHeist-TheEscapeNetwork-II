@@ -133,6 +133,19 @@ void LevelData::initEmpty()
     expectedOptimalPathCount = 0;
     expectedNegativeCycle = false;
     trapFile = "";
+    sink = -1;
+    expectedBridges = nullptr;
+    expectedBridgesCount = 0;
+    expectedCutVertices = nullptr;
+    expectedCutVerticesCount = 0;
+    expectedDisc = nullptr;
+    expectedDiscCount = 0;
+    expectedLow = nullptr;
+    expectedLowCount = 0;
+    expectedMaxFlow = 0;
+    expectedCutValue = 0;
+    expectedCutSet = nullptr;
+    expectedCutSetCount = 0;
 }
 
 void LevelData::clear()
@@ -184,6 +197,30 @@ void LevelData::clear()
     expectedOptimalCost = 0;
     expectedNegativeCycle = false;
     trapFile = "";
+
+    delete[] expectedBridges;
+    expectedBridges = nullptr;
+    expectedBridgesCount = 0;
+
+    delete[] expectedCutVertices;
+    expectedCutVertices = nullptr;
+    expectedCutVerticesCount = 0;
+
+    delete[] expectedDisc;
+    expectedDisc = nullptr;
+    expectedDiscCount = 0;
+
+    delete[] expectedLow;
+    expectedLow = nullptr;
+    expectedLowCount = 0;
+
+    delete[] expectedCutSet;
+    expectedCutSet = nullptr;
+    expectedCutSetCount = 0;
+
+    sink = -1;
+    expectedMaxFlow = 0;
+    expectedCutValue = 0;
 }
 
 void LevelData::copyIntArray(int*& dest, int& destCount, const int* src, int srcCount)
@@ -254,6 +291,15 @@ void LevelData::copyFrom(const LevelData& other)
     trapFile = other.trapFile;
     copyIntArray(expectedDist, expectedDistCount, other.expectedDist, other.expectedDistCount);
     copyIntArray(expectedOptimalPath, expectedOptimalPathCount, other.expectedOptimalPath, other.expectedOptimalPathCount);
+
+    sink = other.sink;
+    expectedMaxFlow = other.expectedMaxFlow;
+    expectedCutValue = other.expectedCutValue;
+    copyIntArray(expectedBridges, expectedBridgesCount, other.expectedBridges, other.expectedBridgesCount);
+    copyIntArray(expectedCutVertices, expectedCutVerticesCount, other.expectedCutVertices, other.expectedCutVerticesCount);
+    copyIntArray(expectedDisc, expectedDiscCount, other.expectedDisc, other.expectedDiscCount);
+    copyIntArray(expectedLow, expectedLowCount, other.expectedLow, other.expectedLowCount);
+    copyIntArray(expectedCutSet, expectedCutSetCount, other.expectedCutSet, other.expectedCutSetCount);
 }
 
 LevelData& LevelData::operator=(const LevelData& other)
@@ -389,6 +435,51 @@ void LevelData::setExpectedNegativeCycle(bool newFlag)
 void LevelData::setTrapFile(string newTrapFile)
 {
     trapFile = newTrapFile;
+}
+
+void LevelData::setStart(int newStart)
+{
+    startVertex = newStart;
+}
+
+void LevelData::setSink(int newSink)
+{
+    sink = newSink;
+}
+
+void LevelData::setExpectedBridges(const int* newBridges, int newCount)
+{
+    copyIntArray(expectedBridges, expectedBridgesCount, newBridges, newCount);
+}
+
+void LevelData::setExpectedCutVertices(const int* newCuts, int newCount)
+{
+    copyIntArray(expectedCutVertices, expectedCutVerticesCount, newCuts, newCount);
+}
+
+void LevelData::setExpectedDisc(const int* newDisc, int newCount)
+{
+    copyIntArray(expectedDisc, expectedDiscCount, newDisc, newCount);
+}
+
+void LevelData::setExpectedLow(const int* newLow, int newCount)
+{
+    copyIntArray(expectedLow, expectedLowCount, newLow, newCount);
+}
+
+void LevelData::setExpectedMaxFlow(int newMaxFlow)
+{
+    expectedMaxFlow = newMaxFlow;
+}
+
+void LevelData::setExpectedCutValue(int newCutValue)
+{
+    expectedCutValue = newCutValue;
+}
+
+void LevelData::setExpectedCutSet(const int* newCutSet, int newCount)
+{
+    copyIntArray(expectedCutSet, expectedCutSetCount, newCutSet, newCount);
 }
 
 string LevelData::getId() const
@@ -566,6 +657,76 @@ string LevelData::getTrapFile() const
     return trapFile;
 }
 
+int LevelData::getStart() const
+{
+    return startVertex;
+}
+
+int LevelData::getSink() const
+{
+    return sink;
+}
+
+const int* LevelData::getExpectedBridges() const
+{
+    return expectedBridges;
+}
+
+int LevelData::getExpectedBridgesCount() const
+{
+    return expectedBridgesCount;
+}
+
+const int* LevelData::getExpectedCutVertices() const
+{
+    return expectedCutVertices;
+}
+
+int LevelData::getExpectedCutVerticesCount() const
+{
+    return expectedCutVerticesCount;
+}
+
+const int* LevelData::getExpectedDisc() const
+{
+    return expectedDisc;
+}
+
+int LevelData::getExpectedDiscCount() const
+{
+    return expectedDiscCount;
+}
+
+const int* LevelData::getExpectedLow() const
+{
+    return expectedLow;
+}
+
+int LevelData::getExpectedLowCount() const
+{
+    return expectedLowCount;
+}
+
+int LevelData::getExpectedMaxFlow() const
+{
+    return expectedMaxFlow;
+}
+
+int LevelData::getExpectedCutValue() const
+{
+    return expectedCutValue;
+}
+
+const int* LevelData::getExpectedCutSet() const
+{
+    return expectedCutSet;
+}
+
+int LevelData::getExpectedCutSetCount() const
+{
+    return expectedCutSetCount;
+}
+
 // ===================== LevelManager =====================
 
 void LevelManager::copyFrom(const LevelManager& other)
@@ -737,10 +898,13 @@ LevelData* LevelManager::loadLevel(string path)
         int weight = 1;
         int capacity = 0;
         bool directed = false;
+        bool hasWeight = reader.readInt("weight", objBegin, objEnd, weight);
+        bool hasCapacity = reader.readInt("capacity", objBegin, objEnd, capacity);
         if (!reader.readInt("from", objBegin, objEnd, from) ||
             !reader.readInt("to", objBegin, objEnd, to) ||
-            !reader.readInt("weight", objBegin, objEnd, weight) ||
-            !reader.readBool("directed", objBegin, objEnd, directed))
+            !reader.readBool("directed", objBegin, objEnd, directed) ||
+            (levelKind != LEVEL_MAXFLOW && !hasWeight) ||
+            (levelKind == LEVEL_MAXFLOW && !hasCapacity))
         {
             cout << "LevelManager error: malformed edge entry in " << path << endl;
             delete level;
@@ -752,7 +916,12 @@ LevelData* LevelManager::loadLevel(string path)
             delete level;
             return nullptr;
         }
-        reader.readInt("capacity", objBegin, objEnd, capacity);
+        if (levelKind == LEVEL_MAXFLOW && capacity < 0)
+        {
+            cout << "LevelManager error: negative street capacity is not allowed in " << path << endl;
+            delete level;
+            return nullptr;
+        }
         if (!graph->hasVertex(from) || !graph->hasVertex(to))
         {
             cout << "LevelManager error: edge endpoint out of range in " << path << endl;
@@ -1037,6 +1206,108 @@ LevelData* LevelManager::loadLevel(string path)
             level->setExpectedDist(expDist, expDistCount);
         }
         delete[] expDist;
+    }
+    else if (levelKind == LEVEL_CUTPOINTS)
+    {
+        level->setLevelKind(LEVEL_CUTPOINTS);
+
+        int startV = 0;
+        int penalty = 1;
+        if (!reader.readInt("start", 0, fullEnd, startV))
+        {
+            if (!reader.readInt("startVertex", 0, fullEnd, startV))
+            {
+                cout << "LevelManager error: missing start vertex in " << path << endl;
+                delete level;
+                return nullptr;
+            }
+        }
+        reader.readInt("mistakePenalty", 0, fullEnd, penalty);
+
+        if (!graph->hasVertex(startV))
+        {
+            cout << "LevelManager error: start vertex out of range in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+
+        int bridgesCount = -1;
+        int* bridges = reader.readIntArray("expectedBridges", 0, fullEnd, bridgesCount);
+        int cutsCount = -1;
+        int* cuts = reader.readIntArray("expectedCutVertices", 0, fullEnd, cutsCount);
+        int discCount = -1;
+        int* discArr = reader.readIntArray("expectedDisc", 0, fullEnd, discCount);
+        int lowCount = -1;
+        int* lowArr = reader.readIntArray("expectedLow", 0, fullEnd, lowCount);
+
+        if (bridgesCount < 0 || cutsCount < 0 || discCount != vCount || lowCount != vCount)
+        {
+            delete[] bridges;
+            delete[] cuts;
+            delete[] discArr;
+            delete[] lowArr;
+            cout << "LevelManager error: missing or malformed cut-point expected arrays in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+
+        level->setStart(startV);
+        level->setMistakePenalty(penalty);
+        level->setExpectedBridges(bridges, bridgesCount);
+        level->setExpectedCutVertices(cuts, cutsCount);
+        level->setExpectedDisc(discArr, discCount);
+        level->setExpectedLow(lowArr, lowCount);
+
+        delete[] bridges;
+        delete[] cuts;
+        delete[] discArr;
+        delete[] lowArr;
+    }
+    else if (levelKind == LEVEL_MAXFLOW)
+    {
+        level->setLevelKind(LEVEL_MAXFLOW);
+
+        int src = 0;
+        int snk = -1;
+        int penalty = 1;
+        int expFlow = 0;
+        int expCut = 0;
+        if (!reader.readInt("source", 0, fullEnd, src) ||
+            !reader.readInt("sink", 0, fullEnd, snk) ||
+            !reader.readInt("expectedMaxFlow", 0, fullEnd, expFlow) ||
+            !reader.readInt("expectedCutValue", 0, fullEnd, expCut))
+        {
+            cout << "LevelManager error: missing max-flow metadata in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+        reader.readInt("mistakePenalty", 0, fullEnd, penalty);
+
+        if (!graph->hasVertex(src) || !graph->hasVertex(snk) || src == snk)
+        {
+            cout << "LevelManager error: source or sink out of range in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+
+        int cutSetCount = -1;
+        int* cutSet = reader.readIntArray("expectedCutSet", 0, fullEnd, cutSetCount);
+        if (cutSetCount <= 0 || cutSet == nullptr)
+        {
+            delete[] cutSet;
+            cout << "LevelManager error: missing or malformed expectedCutSet in " << path << endl;
+            delete level;
+            return nullptr;
+        }
+
+        level->setSource(src);
+        level->setSink(snk);
+        level->setMistakePenalty(penalty);
+        level->setExpectedMaxFlow(expFlow);
+        level->setExpectedCutValue(expCut);
+        level->setExpectedCutSet(cutSet, cutSetCount);
+
+        delete[] cutSet;
     }
     else
     {

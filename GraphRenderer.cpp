@@ -18,6 +18,7 @@ void GraphRenderer::initEmpty()
     vertexCapacity = 0;
     edgeStates = nullptr;
     edgeBadges = nullptr;
+    edgeFlowLabels = nullptr;
     edgeCapacity = 0;
     hoveredVertex = -1;
     hoveredEdge = -1;
@@ -25,6 +26,7 @@ void GraphRenderer::initEmpty()
     focusVertexB = -1;
     showWeights = true;
     showDistances = false;
+    showFlowLabels = false;
 }
 
 void GraphRenderer::clearArrays()
@@ -48,6 +50,9 @@ void GraphRenderer::clearArrays()
 
     delete[] edgeBadges;
     edgeBadges = nullptr;
+
+    delete[] edgeFlowLabels;
+    edgeFlowLabels = nullptr;
 
     edgeCapacity = 0;
 }
@@ -79,10 +84,12 @@ void GraphRenderer::allocateForGraph()
     {
         edgeStates = new int[edgeCapacity];
         edgeBadges = new string[edgeCapacity];
+        edgeFlowLabels = new string[edgeCapacity];
         for (int i = 0; i < edgeCapacity; i++)
         {
             edgeStates[i] = ESTATE_NEUTRAL;
             edgeBadges[i] = "";
+            edgeFlowLabels[i] = "";
         }
     }
 
@@ -137,6 +144,7 @@ void GraphRenderer::copyFrom(const GraphRenderer& other)
     focusVertexB = other.focusVertexB;
     showWeights = other.showWeights;
     showDistances = other.showDistances;
+    showFlowLabels = other.showFlowLabels;
 
     if (other.vertexCapacity > 0 && other.nodePositions != nullptr)
     {
@@ -159,10 +167,12 @@ void GraphRenderer::copyFrom(const GraphRenderer& other)
         edgeCapacity = other.edgeCapacity;
         edgeStates = new int[edgeCapacity];
         edgeBadges = new string[edgeCapacity];
+        edgeFlowLabels = new string[edgeCapacity];
         for (int i = 0; i < edgeCapacity; i++)
         {
             edgeStates[i] = other.edgeStates[i];
             edgeBadges[i] = other.edgeBadges[i];
+            edgeFlowLabels[i] = (other.edgeFlowLabels != nullptr) ? other.edgeFlowLabels[i] : "";
         }
     }
 }
@@ -318,6 +328,32 @@ void GraphRenderer::setShowWeights(bool newShowWeights)
 void GraphRenderer::setShowDistances(bool newShowDistances)
 {
     showDistances = newShowDistances;
+}
+
+void GraphRenderer::setShowFlowLabels(bool newShowFlow)
+{
+    showFlowLabels = newShowFlow;
+}
+
+void GraphRenderer::clearFlowLabels()
+{
+    if (edgeFlowLabels == nullptr)
+    {
+        return;
+    }
+    for (int i = 0; i < edgeCapacity; i++)
+    {
+        edgeFlowLabels[i] = "";
+    }
+}
+
+void GraphRenderer::setEdgeFlowLabel(int edgeIndex, string label)
+{
+    if (edgeIndex < 0 || edgeIndex >= edgeCapacity || edgeFlowLabels == nullptr)
+    {
+        return;
+    }
+    edgeFlowLabels[edgeIndex] = label;
 }
 
 void GraphRenderer::clearDistanceLabels()
@@ -644,11 +680,44 @@ void GraphRenderer::draw(sf::RenderWindow& window) const
             }
         }
 
-        // Second-cue edge badge ("OK" / "X") near midpoint
+        // Flow/capacity label pill at midpoint (e.g. "6/9") when enabled by max-flow levels
+        bool drewMidPill = showWeights;
+        if (showFlowLabels && edgeFlowLabels != nullptr && i < edgeCapacity && edgeFlowLabels[i] != "")
+        {
+            drewMidPill = true;
+            if (font != nullptr)
+            {
+                sf::Text fText;
+                fText.setFont(*font);
+                fText.setString(edgeFlowLabels[i]);
+                unsigned int fSize = (unsigned int)(nodeRadius * 0.70f);
+                if (fSize < 13) fSize = 13;
+                fText.setCharacterSize(fSize);
+                fText.setLetterSpacing(1.2f);
+                fText.setFillColor(sf::Color(248, 242, 232));
+
+                sf::FloatRect fb = fText.getLocalBounds();
+                float pillW = fb.width + 14.0f;
+                float pillH = fb.height + 10.0f;
+
+                sf::RectangleShape pill(sf::Vector2f(pillW, pillH));
+                pill.setOrigin(pillW / 2.0f, pillH / 2.0f);
+                pill.setPosition(mid);
+                pill.setFillColor(sf::Color(16, 10, 12, 238));
+                pill.setOutlineThickness(1.4f);
+                pill.setOutlineColor(edgeColor);
+                window.draw(pill);
+
+                centerText(fText, mid.x, mid.y);
+                window.draw(fText);
+            }
+        }
+
+        // Second-cue edge badge ("OK" / "X" / "CUT" / "BRIDGE") near midpoint
         if (eBadge != "" && font != nullptr)
         {
             sf::Vector2f badgePos = mid;
-            if (showWeights)
+            if (drewMidPill)
             {
                 badgePos.y -= nodeRadius * 0.95f;
             }

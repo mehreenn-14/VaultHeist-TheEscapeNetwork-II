@@ -11,6 +11,8 @@
 #include "Level1_2.h"
 #include "Level2_1.h"
 #include "Level2_2.h"
+#include "Level5_1.h"
+#include "Level5_2.h"
 using namespace std;
 
 const int SCREEN_STARTUP = 0;
@@ -53,6 +55,10 @@ int main()
     level21Logic.setScoreManager(&scoreManager);
     Level2_2 level22Logic;
     level22Logic.setScoreManager(&scoreManager);
+    Level5_1 level51Logic;
+    level51Logic.setScoreManager(&scoreManager);
+    Level5_2 level52Logic;
+    level52Logic.setScoreManager(&scoreManager);
     Validator validator;
 
     int currentScreen = SCREEN_STARTUP;
@@ -120,6 +126,7 @@ int main()
             }
             else if (campAction == CAMPAIGN_ACTION_PLAY_LEVEL)
             {
+                // Level start dispatch by campaign stop index (0, 1, 2, 3, 8, 9 wired; stops 4 to 7 left blank for Acts 3 and 4)
                 int selectedIdx = campaign.getSelectedLevelIndex();
                 campaign.resetAction();
                 if (selectedIdx == 0)
@@ -214,6 +221,44 @@ int main()
                         }
                     }
                     activeLevelIndex = 3;
+                    currentScreen = SCREEN_LEVEL;
+                }
+                else if (selectedIdx == 8)
+                {
+                    LevelData* data = levelManager.loadLevel("levels/level_5_1.json");
+                    string errorReason = "";
+                    if (data == nullptr)
+                    {
+                        levelScreen.showError("Could not load levels/level_5_1.json.");
+                    }
+                    else if (!validator.validateLevel(data, errorReason))
+                    {
+                        levelScreen.showError(errorReason);
+                    }
+                    else
+                    {
+                        levelScreen.startLevel(data, &level51Logic);
+                    }
+                    activeLevelIndex = 8;
+                    currentScreen = SCREEN_LEVEL;
+                }
+                else if (selectedIdx == 9)
+                {
+                    LevelData* data = levelManager.loadLevel("levels/level_5_2.json");
+                    string errorReason = "";
+                    if (data == nullptr)
+                    {
+                        levelScreen.showError("Could not load levels/level_5_2.json.");
+                    }
+                    else if (!validator.validateLevel(data, errorReason))
+                    {
+                        levelScreen.showError(errorReason);
+                    }
+                    else
+                    {
+                        levelScreen.startLevel(data, &level52Logic);
+                    }
+                    activeLevelIndex = 9;
                     currentScreen = SCREEN_LEVEL;
                 }
             }

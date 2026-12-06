@@ -1,0 +1,33 @@
+{
+  "id": "5.2",
+  "title": "Escape Capacity",
+  "act": 5,
+  "kind": 5,
+  "objective": "Push flow along shortest augmenting paths from Vault District to Airfield, then identify a minimum cut.",
+  "maxHeat": 5,
+  "mistakePenalty": 1,
+  "source": 0,
+  "sink": 5,
+  "showWeights": false,
+  "vertices": [
+    { "id": 0, "label": "Vault District", "x": 0.08, "y": 0.14 },
+    { "id": 1, "label": "Harbour",        "x": 0.68, "y": 0.84 },
+    { "id": 2, "label": "Market",         "x": 0.35, "y": 0.48 },
+    { "id": 3, "label": "Rail Yard",      "x": 0.16, "y": 0.84 },
+    { "id": 4, "label": "Old Town",       "x": 0.62, "y": 0.38 },
+    { "id": 5, "label": "Airfield",       "x": 0.92, "y": 0.14 }
+  ],
+  "edges": [
+    { "id": 0, "from": 0, "to": 2, "weight": 1, "capacity": 9,  "directed": true },
+    { "id": 1, "from": 0, "to": 3, "weight": 1, "capacity": 10, "directed": true },
+    { "id": 2, "from": 0, "to": 5, "weight": 1, "capacity": 5,  "directed": true },
+    { "id": 3, "from": 1, "to": 5, "weight": 1, "capacity": 6,  "directed": true },
+    { "id": 4, "from": 2, "to": 1, "weight": 1, "capacity": 6,  "directed": true },
+    { "id": 5, "from": 2, "to": 4, "weight": 1, "capacity": 4,  "directed": true },
+    { "id": 6, "from": 3, "to": 1, "weight": 1, "capacity": 10, "directed": true },
+    { "id": 7, "from": 4, "to": 5, "weight": 1, "capacity": 8,  "directed": true }
+  ],
+  "expectedMaxFlow": 15,
+  "expectedCutValue": 15,
+  "expectedCutSet": [0, 1, 2, 3]
+}

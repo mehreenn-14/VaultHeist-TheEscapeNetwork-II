@@ -1,0 +1,38 @@
+{
+  "id": "5.1",
+  "title": "Find the Weak Point",
+  "act": 5,
+  "kind": 4,
+  "objective": "Replay DFS discovery and low-link times, then identify every bridge street and weak-point district.",
+  "maxHeat": 4,
+  "mistakePenalty": 1,
+  "start": 0,
+  "showWeights": false,
+  "vertices": [
+    { "id": 0, "label": "Vault District", "x": 0.08, "y": 0.24 },
+    { "id": 1, "label": "Harbour",        "x": 0.08, "y": 0.76 },
+    { "id": 2, "label": "Market",         "x": 0.26, "y": 0.50 },
+    { "id": 3, "label": "Rail Yard",      "x": 0.44, "y": 0.50 },
+    { "id": 4, "label": "Old Town",       "x": 0.58, "y": 0.20 },
+    { "id": 5, "label": "Tunnel Gate",    "x": 0.72, "y": 0.50 },
+    { "id": 6, "label": "Docks",          "x": 0.58, "y": 0.80 },
+    { "id": 7, "label": "Airfield",       "x": 0.86, "y": 0.28 },
+    { "id": 8, "label": "Rooftops",       "x": 0.90, "y": 0.72 }
+  ],
+  "edges": [
+    { "id": 0, "from": 0, "to": 1, "weight": 1, "directed": false },
+    { "id": 1, "from": 1, "to": 2, "weight": 1, "directed": false },
+    { "id": 2, "from": 0, "to": 2, "weight": 1, "directed": false },
+    { "id": 3, "from": 2, "to": 3, "weight": 1, "directed": false },
+    { "id": 4, "from": 3, "to": 4, "weight": 1, "directed": false },
+    { "id": 5, "from": 4, "to": 5, "weight": 1, "directed": false },
+    { "id": 6, "from": 5, "to": 6, "weight": 1, "directed": false },
+    { "id": 7, "from": 6, "to": 3, "weight": 1, "directed": false },
+    { "id": 8, "from": 5, "to": 7, "weight": 1, "directed": false },
+    { "id": 9, "from": 7, "to": 8, "weight": 1, "directed": false }
+  ],
+  "expectedBridges": [3, 8, 9],
+  "expectedCutVertices": [2, 3, 5, 7],
+  "expectedDisc": [0, 1, 2, 3, 4, 5, 6, 7, 8],
+  "expectedLow": [0, 0, 0, 3, 3, 3, 3, 7, 8]
+}

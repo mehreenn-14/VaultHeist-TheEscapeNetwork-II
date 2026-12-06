@@ -269,13 +269,8 @@ void CampaignScreen::setScoreManager(ScoreManager* newScoreManager)
 
 int CampaignScreen::getStopStatus(int index) const
 {
-    // Unlock rule: level 1.1 is always AVAILABLE; level n becomes AVAILABLE when
-    // level n-1 is COMPLETED AND n < IMPLEMENTED_LEVELS. Levels 3.1..5.2 stay LOCKED.
+    // All ten stops are unlocked from the start; each stop shows AVAILABLE until completed
     if (index < 0 || index >= stopCount)
-    {
-        return STOP_LOCKED;
-    }
-    if (index >= IMPLEMENTED_LEVELS)
     {
         return STOP_LOCKED;
     }
@@ -283,15 +278,7 @@ int CampaignScreen::getStopStatus(int index) const
     {
         return STOP_COMPLETED;
     }
-    if (index == 0)
-    {
-        return STOP_AVAILABLE;
-    }
-    if (scoreManager != nullptr && scoreManager->isLevelCompleted(index - 1))
-    {
-        return STOP_AVAILABLE;
-    }
-    return STOP_LOCKED;
+    return STOP_AVAILABLE;
 }
 
 int CampaignScreen::getStopStars(int index) const

@@ -15,9 +15,6 @@ const int CAMPAIGN_ACTION_NONE = 0;
 const int CAMPAIGN_ACTION_BACK = 1;
 const int CAMPAIGN_ACTION_PLAY_LEVEL = 2;
 
-// Number of implemented campaign levels (1.1, 1.2, 2.1, 2.2)
-const int IMPLEMENTED_LEVELS = 4;
-
 class CampaignScreen
 {
 private:

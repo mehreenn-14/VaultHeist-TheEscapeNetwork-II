@@ -2,6 +2,7 @@
 
 #include <string>
 #include "Graph.h"
+#include "GraphAlgorithms.h"
 #include "LevelManager.h"
 using namespace std;
 
@@ -41,6 +42,15 @@ public:
         int target = -1, const int* dist = nullptr) const;
     bool validateBellmanFordResult(Graph* graph, int source, const int* dist, bool negativeCycleFlag) const;
     bool hasNoDeadEnds(Graph* graph, int source, int target) const;
+
+    // Cut-points and max-flow validation (independent of GraphAlgorithms)
+    int countComponents(Graph* graph) const;
+    int countWithoutVertex(Graph* graph, int v) const;
+    int countWithoutEdge(Graph* graph, int e) const;
+    bool checkCutPoints(Graph* graph, CutResult& result) const;
+    int cutValue(Graph* graph, const bool side[]) const;
+    bool checkMaxFlow(Graph* graph, int source, int sink, FlowResult& result) const;
+
     bool validateLevel(LevelData* levelData) const;
     bool validateLevel(LevelData* levelData, string& errorReason) const;
 

@@ -41,6 +41,7 @@ private:
 
     int* edgeStates;
     string* edgeBadges;
+    string* edgeFlowLabels;
     int edgeCapacity;
 
     int hoveredVertex;
@@ -49,6 +50,7 @@ private:
     int focusVertexB;
     bool showWeights;
     bool showDistances;
+    bool showFlowLabels;
 
     void initEmpty();
     void clearArrays();
@@ -84,6 +86,9 @@ public:
     void setEdgeState(int edgeIndex, int state, string badge);
     void setShowWeights(bool newShowWeights);
     void setShowDistances(bool newShowDistances);
+    void setShowFlowLabels(bool newShowFlow);
+    void clearFlowLabels();
+    void setEdgeFlowLabel(int edgeIndex, string label);
     void clearDistanceLabels();
     void setVertexDistanceLabel(int v, string label);
     void setFocusVertices(int vA, int vB);

@@ -15,6 +15,8 @@ const int LEVEL_QUIZ = 0;
 const int LEVEL_TRAVERSAL = 1;
 const int LEVEL_DIJKSTRA = 2;
 const int LEVEL_BELLMAN = 3;
+const int LEVEL_CUTPOINTS = 4;
+const int LEVEL_MAXFLOW = 5;
 
 struct Question
 {
@@ -89,6 +91,21 @@ private:
     bool expectedNegativeCycle;
     string trapFile;
 
+    // Cut-points and max-flow level fields (Levels 5.1 and 5.2)
+    int sink;
+    int* expectedBridges;
+    int expectedBridgesCount;
+    int* expectedCutVertices;
+    int expectedCutVerticesCount;
+    int* expectedDisc;
+    int expectedDiscCount;
+    int* expectedLow;
+    int expectedLowCount;
+    int expectedMaxFlow;
+    int expectedCutValue;
+    int* expectedCutSet;
+    int expectedCutSetCount;
+
     void initEmpty();
     void clear();
     void copyFrom(const LevelData& other);
@@ -129,6 +146,15 @@ public:
     void setExpectedOptimalPath(const int* newPath, int newCount);
     void setExpectedNegativeCycle(bool newFlag);
     void setTrapFile(string newTrapFile);
+    void setStart(int newStart);
+    void setSink(int newSink);
+    void setExpectedBridges(const int* newBridges, int newCount);
+    void setExpectedCutVertices(const int* newCuts, int newCount);
+    void setExpectedDisc(const int* newDisc, int newCount);
+    void setExpectedLow(const int* newLow, int newCount);
+    void setExpectedMaxFlow(int newMaxFlow);
+    void setExpectedCutValue(int newCutValue);
+    void setExpectedCutSet(const int* newCutSet, int newCount);
 
     string getId() const;
     string getTitle() const;
@@ -166,6 +192,20 @@ public:
     int getExpectedOptimalPathCount() const;
     bool getExpectedNegativeCycle() const;
     string getTrapFile() const;
+    int getStart() const;
+    int getSink() const;
+    const int* getExpectedBridges() const;
+    int getExpectedBridgesCount() const;
+    const int* getExpectedCutVertices() const;
+    int getExpectedCutVerticesCount() const;
+    const int* getExpectedDisc() const;
+    int getExpectedDiscCount() const;
+    const int* getExpectedLow() const;
+    int getExpectedLowCount() const;
+    int getExpectedMaxFlow() const;
+    int getExpectedCutValue() const;
+    const int* getExpectedCutSet() const;
+    int getExpectedCutSetCount() const;
 };
 
 class LevelManager

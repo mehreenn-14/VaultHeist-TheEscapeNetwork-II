@@ -767,6 +767,296 @@ void ResultView::populate(const Level2_2* logic22)
     layoutButtons();
 }
 
+void ResultView::populate(const Level5_1* logic51)
+{
+    delete[] questionLines;
+    questionLines = nullptr;
+    delete[] refLines;
+    refLines = nullptr;
+    delete[] expLines;
+    expLines = nullptr;
+    lineCount = 0;
+    hoveredButton = -1;
+
+    if (logic51 == nullptr || logic51->getData() == nullptr || logic51->getData()->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    LevelData* data = logic51->getData();
+    Graph* graph = data->getGraph();
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+
+    won = (logic51->getStatus() == STATUS_WON);
+    stars = logic51->getStars();
+    mistakes = logic51->getMistakes();
+    heat = logic51->getHeat();
+    maxHeat = logic51->getMaxHeat();
+    levelTitle = "LEVEL " + data->getId() + " - " + data->getTitle();
+
+    GraphAlgorithms algos;
+    Validator validator;
+    CutResult refCut(V, E);
+    algos.findCutPoints(graph, refCut);
+    bool cutValid = validator.checkCutPoints(graph, refCut);
+
+    // Collect bridges and build Validator removal-evidence sentences
+    string bridgeNames = "";
+    string bridgeEv1 = "";
+    string bridgeEv2 = "";
+    int bridgeTotal = 0;
+    for (int e = 0; e < E; e++)
+    {
+        if (refCut.getIsBridge(e))
+        {
+            bridgeTotal++;
+        }
+    }
+
+    int bridgeSeen = 0;
+    int bridgeHalf = (bridgeTotal + 1) / 2;
+    for (int e = 0; e < E; e++)
+    {
+        if (refCut.getIsBridge(e))
+        {
+            Edge ed = graph->getEdge(e);
+            string pairName = graph->getVertex(ed.from).label + " - " + graph->getVertex(ed.to).label;
+            int groups = validator.countWithoutEdge(graph, e);
+            string sent = "Removing " + pairName + " splits the city into " + to_string(groups) + " groups.";
+
+            if (bridgeNames != "")
+            {
+                bridgeNames += ", ";
+            }
+            bridgeNames += pairName;
+
+            if (bridgeSeen < bridgeHalf)
+            {
+                if (bridgeEv1 != "") bridgeEv1 += "  |  ";
+                bridgeEv1 += sent;
+            }
+            else
+            {
+                if (bridgeEv2 != "") bridgeEv2 += "  |  ";
+                bridgeEv2 += sent;
+            }
+            bridgeSeen++;
+        }
+    }
+    if (bridgeNames == "")
+    {
+        bridgeNames = "None";
+        bridgeEv1 = "No single street splits the city when closed.";
+    }
+
+    // Collect cut vertices (weak points) and build Validator removal-evidence sentences
+    string cutNames = "";
+    string cutEv1 = "";
+    string cutEv2 = "";
+    int cutTotal = 0;
+    for (int v = 0; v < V; v++)
+    {
+        if (refCut.getIsCutVertex(v))
+        {
+            cutTotal++;
+        }
+    }
+
+    int cutSeen = 0;
+    int cutHalf = (cutTotal + 1) / 2;
+    for (int v = 0; v < V; v++)
+    {
+        if (refCut.getIsCutVertex(v))
+        {
+            string name = graph->getVertex(v).label;
+            int groups = validator.countWithoutVertex(graph, v);
+            string sent = "Removing " + name + " splits the city into " + to_string(groups) + " groups.";
+
+            if (cutNames != "")
+            {
+                cutNames += ", ";
+            }
+            cutNames += name;
+
+            if (cutSeen < cutHalf)
+            {
+                if (cutEv1 != "") cutEv1 += "  |  ";
+                cutEv1 += sent;
+            }
+            else
+            {
+                if (cutEv2 != "") cutEv2 += "  |  ";
+                cutEv2 += sent;
+            }
+            cutSeen++;
+        }
+    }
+    if (cutNames == "")
+    {
+        cutNames = "None";
+        cutEv1 = "No single district splits the city when closed.";
+    }
+
+    // Build disc/low summary string
+    string discLowStr = "";
+    for (int v = 0; v < V; v++)
+    {
+        if (v > 0) discLowStr += "  |  ";
+        discLowStr += to_string(v) + ":" + to_string(refCut.getDisc(v)) + "/" + to_string(refCut.getLow(v));
+    }
+
+    lineCount = 4;
+    questionLines = new string[lineCount];
+    refLines = new string[lineCount];
+    expLines = new string[lineCount];
+
+    questionLines[0] = "Bridges Found (" + to_string(bridgeTotal) + "): " + bridgeNames;
+    refLines[0] = bridgeEv1;
+    expLines[0] = (bridgeEv2 != "") ? bridgeEv2 : "Bridge rule: street (u, v) is a bridge when low[v] > disc[u].";
+
+    questionLines[1] = "Weak Points Found (" + to_string(cutTotal) + "): " + cutNames;
+    refLines[1] = cutEv1;
+    expLines[1] = (cutEv2 != "") ? cutEv2 : "Weak-point rule: district u is a weak point when a child v has low[v] >= disc[u].";
+
+    questionLines[2] = "DFS Discovery and Low-Link Values (id: disc/low):";
+    refLines[2] = discLowStr;
+    expLines[2] = "Starting district " + graph->getVertex(data->getStart()).label + " has only 1 DFS child, so it is not a weak point.";
+
+    questionLines[3] = "Execution Evidence Validation:";
+    refLines[3] = "Validation: removal check " + string(cutValid ? "valid" : "INVALID") +
+        "   |   Mistakes: " + to_string(mistakes) + "   |   Stars: " + to_string(stars) + " / 3";
+    expLines[3] = won
+        ? "Every bridge and weak point was verified independently by counting components after removal."
+        : "Heat budget was exhausted. Press RETRY to try again.";
+
+    layoutButtons();
+}
+
+void ResultView::populate(const Level5_2* logic52)
+{
+    delete[] questionLines;
+    questionLines = nullptr;
+    delete[] refLines;
+    refLines = nullptr;
+    delete[] expLines;
+    expLines = nullptr;
+    lineCount = 0;
+    hoveredButton = -1;
+
+    if (logic52 == nullptr || logic52->getData() == nullptr || logic52->getData()->getGraph() == nullptr)
+    {
+        return;
+    }
+
+    LevelData* data = logic52->getData();
+    Graph* graph = data->getGraph();
+    int V = graph->getVertexCount();
+    int E = graph->getEdgeCount();
+    int src = logic52->getSource();
+    int snk = logic52->getSink();
+
+    won = (logic52->getStatus() == STATUS_WON);
+    stars = logic52->getStars();
+    mistakes = logic52->getMistakes();
+    heat = logic52->getHeat();
+    maxHeat = logic52->getMaxHeat();
+    levelTitle = "LEVEL " + data->getId() + " - " + data->getTitle();
+
+    Validator validator;
+    GraphAlgorithms algos;
+    FlowResult checkRes(V);
+    if (won)
+    {
+        logic52->fillFlowResult(checkRes);
+    }
+    else
+    {
+        algos.edmondsKarp(graph, src, snk, checkRes);
+    }
+
+    bool flowValid = validator.checkMaxFlow(graph, src, snk, checkRes);
+    int cutCap = validator.cutValue(graph, checkRes.cutSet);
+
+    // Format augmentation list across two lines so all steps remain readable
+    int augCount = logic52->getAugCount();
+    int augHalf = (augCount + 1) / 2;
+    string augLine1 = "";
+    string augLine2 = "";
+    for (int i = 0; i < augCount; i++)
+    {
+        string item = "#" + to_string(i + 1) + ": " + logic52->getAugLog(i);
+        if (i < augHalf)
+        {
+            if (augLine1 != "") augLine1 += "   |   ";
+            augLine1 += item;
+        }
+        else
+        {
+            if (augLine2 != "") augLine2 += "   |   ";
+            augLine2 += item;
+        }
+    }
+    if (augLine1 == "")
+    {
+        augLine1 = "No augmentations pushed yet.";
+    }
+
+    // Format source-side cut vertices and crossing streets
+    string sideStr = "";
+    for (int v = 0; v < V; v++)
+    {
+        if (checkRes.isInCut(v))
+        {
+            if (sideStr != "") sideStr += ", ";
+            sideStr += graph->getVertex(v).label + " (" + to_string(v) + ")";
+        }
+    }
+
+    string crossStr = "";
+    for (int e = 0; e < E; e++)
+    {
+        Edge ed = graph->getEdge(e);
+        if (checkRes.isInCut(ed.from) && !checkRes.isInCut(ed.to))
+        {
+            if (crossStr != "") crossStr += ", ";
+            crossStr += graph->getVertex(ed.from).label + " -> " + graph->getVertex(ed.to).label +
+                " (" + to_string(ed.capacity) + ")";
+        }
+    }
+
+    lineCount = 4;
+    questionLines = new string[lineCount];
+    refLines = new string[lineCount];
+    expLines = new string[lineCount];
+
+    questionLines[0] = "Maximum flow = " + to_string(checkRes.getMaxFlow()) +
+        "   |   Minimum cut capacity = " + to_string(cutCap);
+    refLines[0] = "Your pushed flow = " + to_string(logic52->getFlowValue()) +
+        "   |   Mistakes: " + to_string(mistakes) + "   |   Stars: " + to_string(stars) + " / 3";
+    expLines[0] = logic52->wasHelpUsed()
+        ? "RUN was used during augmentation, so the best rating for this attempt is capped at 1 star."
+        : "3 stars: 0 mistakes   |   2 stars: 1 mistake   |   1 star: 2+ mistakes or RUN used.";
+
+    questionLines[1] = "Augmentations Pushed (" + to_string(augCount) + "):";
+    refLines[1] = augLine1;
+    expLines[1] = (augLine2 != "") ? augLine2 : "Edmonds-Karp picks a shortest augmenting path (fewest streets) at each step.";
+
+    questionLines[2] = "Minimum Cut (Vault District Side): " + sideStr;
+    refLines[2] = "Streets leaving cut: " + crossStr;
+    expLines[2] = "Sum of capacities leaving the Vault District side = " + to_string(cutCap) + ".";
+
+    questionLines[3] = "Execution Evidence Validation:";
+    refLines[3] = flowValid
+        ? "Capacity constraints valid / Flow conservation valid / Max-flow = min-cut"
+        : "Flow validation check failed.";
+    expLines[3] = won
+        ? "All capacity, conservation, and max-flow = min-cut checks passed independently."
+        : "Heat budget was exhausted. Press RETRY to try again.";
+
+    layoutButtons();
+}
+
 int ResultView::handleEvent(const sf::Event& event, const sf::RenderWindow& window)
 {
     if (buttons == nullptr)
