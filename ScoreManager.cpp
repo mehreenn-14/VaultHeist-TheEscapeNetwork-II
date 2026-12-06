@@ -1,7 +1,8 @@
 #include "ScoreManager.h"
+#include <fstream>
 using namespace std;
 
-void ScoreManager::initEmpty()
+void ScoreManager::initializeEmpty()
 {
     heat = 0;
     maxHeat = 3;
@@ -117,6 +118,7 @@ bool ScoreManager::isBudgetExhausted() const
     return heat >= maxHeat;
 }
 
+// 3 stars for 0 mistakes, 2 for 1 mistake, 1 otherwise or if RUN used
 int ScoreManager::calculateStars(bool levelWon) const
 {
     if (!levelWon)
@@ -138,7 +140,7 @@ int ScoreManager::calculateStars(bool levelWon) const
     return 1;
 }
 
-// Route heat capacity for Level 2.1 (non-negative route costs only; never for Level 2.2)
+// level 2.1 heat limit based on optimal route cost
 int ScoreManager::calculateRouteHeatCapacity(int optimalCost) const
 {
     if (optimalCost < 0)
@@ -148,7 +150,7 @@ int ScoreManager::calculateRouteHeatCapacity(int optimalCost) const
     return ((3 * optimalCost + 1) / 2) + 2;
 }
 
-// Route star rating for Level 2.1 only (never for Level 2.2 with negative costs)
+// level 2.1 stars based on route cost vs optimal and mistakes
 int ScoreManager::calculateRouteStars(int routeCost, int optimalCost, bool levelWon) const
 {
     if (!levelWon)
@@ -199,6 +201,57 @@ int ScoreManager::getBestStars(int levelIndex) const
         return 0;
     }
     return bestStars[levelIndex];
+}
+
+// load saved level completions and stars from file
+bool ScoreManager::loadProgress(const string& filePath)
+{
+    if (completed == nullptr || bestStars == nullptr || levelCount <= 0)
+    {
+        return false;
+    }
+
+    ifstream in(filePath);
+    if (!in.is_open())
+    {
+        return false;
+    }
+
+    int idx = 0;
+    int comp = 0;
+    int stars = 0;
+    while (in >> idx >> comp >> stars)
+    {
+        if (idx >= 0 && idx < levelCount)
+        {
+            if (stars < 0) stars = 0;
+            if (stars > 3) stars = 3;
+            completed[idx] = (comp != 0);
+            bestStars[idx] = completed[idx] ? stars : 0;
+        }
+    }
+    return true;
+}
+
+// save level completions and best stars to file
+bool ScoreManager::saveProgress(const string& filePath) const
+{
+    if (completed == nullptr || bestStars == nullptr || levelCount <= 0)
+    {
+        return false;
+    }
+
+    ofstream out(filePath);
+    if (!out.is_open())
+    {
+        return false;
+    }
+
+    for (int i = 0; i < levelCount; i++)
+    {
+        out << i << " " << (completed[i] ? 1 : 0) << " " << bestStars[i] << "\n";
+    }
+    return out.good();
 }
 
 int ScoreManager::getHeat() const

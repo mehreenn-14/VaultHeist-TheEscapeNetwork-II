@@ -1,7 +1,7 @@
 #include "RepresentationViewer.h"
 using namespace std;
 
-void RepresentationViewer::initEmpty()
+void RepresentationViewer::initializeEmpty()
 {
     graph = nullptr;
     font = nullptr;
@@ -109,6 +109,7 @@ string RepresentationViewer::makeShortLabel(string fullLabel) const
     return firstWord;
 }
 
+// position adj list, matrix, and edge list tab buttons
 void RepresentationViewer::layoutTabs()
 {
     if (tabButtons == nullptr || tabTexts == nullptr || tabCount <= 0)
@@ -229,6 +230,7 @@ void RepresentationViewer::handleEvent(const sf::Event& event, const sf::RenderW
     }
 }
 
+// draw adjacency list view
 void RepresentationViewer::drawAdjacencyList(sf::RenderWindow& window, float contentX, float contentY, float contentW, float contentH) const
 {
     int V = graph->getVertexCount();
@@ -304,6 +306,7 @@ void RepresentationViewer::drawAdjacencyList(sf::RenderWindow& window, float con
     }
 }
 
+// draw adjacency matrix grid
 void RepresentationViewer::drawAdjacencyMatrix(sf::RenderWindow& window, float contentX, float contentY, float contentW, float contentH) const
 {
     int V = graph->getVertexCount();
@@ -461,6 +464,7 @@ void RepresentationViewer::drawAdjacencyMatrix(sf::RenderWindow& window, float c
     }
 }
 
+// draw edge list table
 void RepresentationViewer::drawEdgeList(sf::RenderWindow& window, float contentX, float contentY, float contentW, float contentH) const
 {
     int E = graph->getEdgeCount();
@@ -528,6 +532,7 @@ void RepresentationViewer::drawEdgeList(sf::RenderWindow& window, float contentX
     }
 }
 
+// draw representation panel frame, tabs, and active view
 void RepresentationViewer::draw(sf::RenderWindow& window) const
 {
     sf::RectangleShape panel(sf::Vector2f(panelW, panelH));

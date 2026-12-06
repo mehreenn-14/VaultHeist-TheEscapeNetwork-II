@@ -22,6 +22,7 @@ int JsonReader::skipWhitespace(int pos, int endPos) const
     return pos;
 }
 
+// check braces and brackets match outside strings
 bool JsonReader::checkBalanced() const
 {
     int len = (int)content.length();
@@ -140,6 +141,7 @@ int JsonReader::findKey(string key, int startPos) const
     return findKey(key, startPos, (int)content.length());
 }
 
+// find key inside range while ignoring string values
 int JsonReader::findKey(string key, int startPos, int endPos) const
 {
     if (!loaded)
@@ -316,6 +318,7 @@ bool JsonReader::readInt(string key, int startPos, int endPos, int& outValue) co
     return parseIntAt(pos, endPos, outValue);
 }
 
+// parse signed decimal number from json
 bool JsonReader::readFloat(string key, int startPos, int endPos, float& outValue) const
 {
     int pos = findKey(key, startPos, endPos);
@@ -406,6 +409,7 @@ bool JsonReader::readString(string key, int startPos, int endPos, string& outVal
     return parseStringAt(pos, endPos, outValue);
 }
 
+// find start and end brackets of a json array
 bool JsonReader::getArrayRange(string key, int startPos, int endPos, int& begin, int& end) const
 {
     int pos = findKey(key, startPos, endPos);
@@ -587,6 +591,7 @@ string* JsonReader::readStringArray(string key, int startPos, int endPos, int& o
     return result;
 }
 
+// count objects inside a json array
 int JsonReader::countObjects(int begin, int end) const
 {
     if (!loaded || begin < 0 || end >= (int)content.length() || begin > end)
@@ -644,6 +649,7 @@ int JsonReader::countObjects(int begin, int end) const
     return count;
 }
 
+// step to the next object inside a json array
 bool JsonReader::nextObject(int& pos, int end, int& objBegin, int& objEnd) const
 {
     if (!loaded || pos < 0 || end >= (int)content.length())

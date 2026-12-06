@@ -3,7 +3,7 @@ using namespace std;
 
 // ===================== DijkstraRow =====================
 
-void DijkstraRow::initEmpty()
+void DijkstraRow::initializeEmpty()
 {
     vertexCount = 0;
     dist = nullptr;
@@ -85,7 +85,7 @@ DijkstraRow::~DijkstraRow()
 
 // ===================== Level2_1 =====================
 
-void Level2_1::initEmpty()
+void Level2_1::initializeEmpty()
 {
     data = nullptr;
     scoreManager = nullptr;
@@ -423,6 +423,7 @@ void Level2_1::start()
     lastMessage = initRow.message;
 }
 
+// settle closest unsettled node in phase 1, or drive clicked edge in phase 2
 int Level2_1::pickVertex(int u)
 {
     if (status != STATUS_PLAYING || data == nullptr || data->getGraph() == nullptr)

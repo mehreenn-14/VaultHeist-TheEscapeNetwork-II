@@ -1,11 +1,7 @@
-#ifndef STARTUPSCREEN_H
-#define STARTUPSCREEN_H
-
 #include <SFML/Graphics.hpp>
 #include <string>
 using namespace std;
 
-// Loading stages (plain int constants, no enums)
 const int STAGE_LOADING = 0;
 const int STAGE_READY = 1;
 
@@ -81,5 +77,3 @@ public:
     bool isStartPressed() { return startPressed; }
     int getStage() { return stage; }
 };
-
-#endif

@@ -4,7 +4,7 @@
 #include <cmath>
 using namespace std;
 
-void ResultView::initEmpty()
+void ResultView::initializeEmpty()
 {
     font = nullptr;
     windowW = 1280.0f;
@@ -155,6 +155,7 @@ void ResultView::drawSummaryLine(sf::RenderWindow& window, string text, float x,
     window.draw(lTxt);
 }
 
+// draw big gold or empty star on result card
 void ResultView::drawStarShape(sf::RenderWindow& window, float cx, float cy, float outerR, bool filled) const
 {
     sf::ConvexShape star(10);
@@ -183,6 +184,7 @@ void ResultView::drawStarShape(sf::RenderWindow& window, float cx, float cy, flo
     window.draw(star);
 }
 
+// position retry, back to map, and next level buttons
 void ResultView::layoutButtons()
 {
     if (buttons == nullptr || buttonTexts == nullptr || buttonCount <= 0)
@@ -237,6 +239,18 @@ void ResultView::setWindowSize(float newW, float newH)
     layoutButtons();
 }
 
+void ResultView::setNextLevelAvailable(bool available)
+{
+    if (buttonLabels == nullptr || buttonEnabled == nullptr || buttonCount < 3)
+    {
+        return;
+    }
+    buttonEnabled[2] = available;
+    buttonLabels[2] = available ? "NEXT LEVEL" : "NEXT LEVEL (LOCKED)";
+    layoutButtons();
+}
+
+// build stats and answer review lines for level 1.1 result card
 void ResultView::populate(const Level1_1* logic)
 {
     delete[] questionLines;
@@ -286,6 +300,7 @@ void ResultView::populate(const Level1_1* logic)
     layoutButtons();
 }
 
+// build stats and answer review lines for level 1.2 result card
 void ResultView::populate(const Level1_2* logic12)
 {
     delete[] questionLines;
@@ -330,7 +345,7 @@ void ResultView::populate(const Level1_2* logic12)
     algos.startDfs(graph, startV, refDfsOrder, refDfsCount, refDfsParent);
 
     int* refCompId = nullptr;
-    int refCompCount = algos.findComponents(graph, refCompId);
+    int refCompCount = algos.findConnectedComponents(graph, refCompId);
 
     bool actualHasCycle = algos.hasCycle(graph);
 
@@ -515,6 +530,7 @@ void ResultView::populate(const Level1_2* logic12)
     layoutButtons();
 }
 
+// build stats and answer review lines for level 2.1 result card
 void ResultView::populate(const Level2_1* logic21)
 {
     delete[] questionLines;
@@ -654,6 +670,7 @@ void ResultView::populate(const Level2_1* logic21)
     layoutButtons();
 }
 
+// build stats and answer review lines for level 2.2 result card
 void ResultView::populate(const Level2_2* logic22)
 {
     delete[] questionLines;
@@ -767,6 +784,7 @@ void ResultView::populate(const Level2_2* logic22)
     layoutButtons();
 }
 
+// build stats and answer review lines for level 5.1 result card
 void ResultView::populate(const Level5_1* logic51)
 {
     delete[] questionLines;
@@ -933,6 +951,7 @@ void ResultView::populate(const Level5_1* logic51)
     layoutButtons();
 }
 
+// build stats and answer review lines for level 5.2 result card
 void ResultView::populate(const Level5_2* logic52)
 {
     delete[] questionLines;
@@ -1092,6 +1111,10 @@ int ResultView::handleEvent(const sf::Event& event, const sf::RenderWindow& wind
                 {
                     return RESULT_BACK;
                 }
+                if (i == 2)
+                {
+                    return RESULT_NEXT;
+                }
             }
         }
     }
@@ -1099,6 +1122,7 @@ int ResultView::handleEvent(const sf::Event& event, const sf::RenderWindow& wind
     return RESULT_NONE;
 }
 
+// draw dimmed backdrop, result card, stars, review list, and buttons
 void ResultView::draw(sf::RenderWindow& window) const
 {
     sf::RectangleShape backdrop(sf::Vector2f(windowW, windowH));

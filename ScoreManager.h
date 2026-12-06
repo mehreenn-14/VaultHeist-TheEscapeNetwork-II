@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string>
 using namespace std;
 
 const int SCORE_LEVEL_COUNT = 10;
@@ -16,7 +17,7 @@ private:
     bool* completed;
     int* bestStars;
 
-    void initEmpty();
+    void initializeEmpty();
     void allocateSessionArrays();
     void clearMemory();
     void copyFrom(const ScoreManager& other);
@@ -24,13 +25,13 @@ private:
 public:
     ScoreManager()
     {
-        initEmpty();
+        initializeEmpty();
         allocateSessionArrays();
     }
 
     ScoreManager(const ScoreManager& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -50,6 +51,8 @@ public:
     void markLevelCompleted(int levelIndex, int stars);
     bool isLevelCompleted(int levelIndex) const;
     int getBestStars(int levelIndex) const;
+    bool loadProgress(const string& filePath);
+    bool saveProgress(const string& filePath) const;
 
     int getHeat() const;
     int getMaxHeat() const;

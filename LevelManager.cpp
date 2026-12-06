@@ -5,7 +5,7 @@ using namespace std;
 
 // ===================== Question =====================
 
-void Question::initEmpty()
+void Question::initializeEmpty()
 {
     type = Q_DEGREE;
     vertexA = -1;
@@ -97,7 +97,7 @@ void Question::setOptions(const string* newOptions, int newCount)
 
 // ===================== LevelData =====================
 
-void LevelData::initEmpty()
+void LevelData::initializeEmpty()
 {
     id = "";
     title = "";
@@ -768,6 +768,7 @@ LevelData* LevelManager::getCurrentLevel() const
     return currentLevel;
 }
 
+// read json metadata, build graph, and load level answers
 LevelData* LevelManager::loadLevel(string path)
 {
     unloadLevel();

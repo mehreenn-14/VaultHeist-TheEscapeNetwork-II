@@ -23,7 +23,6 @@ const int SCREEN_LEVEL = 3;
 
 int main()
 {
-    // window fills the desktop minus roughly an inch of margin on every side
     sf::VideoMode desktop = sf::VideoMode::getDesktopMode();
     unsigned int margin = 96;
     unsigned int winW = desktop.width - 2 * margin;
@@ -44,13 +43,23 @@ int main()
     }
 
     sf::Music gameMusic;
-    if (gameMusic.openFromFile("assets/audio/audio_trimmed.wav"))
+    bool gameMusicLoaded = gameMusic.openFromFile("assets/audio/audio_trimmed.wav");
+    if (gameMusicLoaded)
     {
         gameMusic.setLoop(true);
         gameMusic.play();
     }
 
+    sf::Music alarmMusic;
+    bool alarmMusicLoaded = alarmMusic.openFromFile("assets/audio/alarm_sound.wav");
+    if (alarmMusicLoaded)
+    {
+        alarmMusic.setLoop(true);
+    }
+    bool alarmPlaying = false;
+
     ScoreManager scoreManager;
+    scoreManager.loadProgress("campaign_progress.txt");
     campaign.setScoreManager(&scoreManager);
 
     LevelManager levelManager;
@@ -72,6 +81,154 @@ int main()
     int currentScreen = SCREEN_STARTUP;
     int activeLevelIndex = -1;
 
+    // load and start the chosen level by campaign stop index
+    auto startLevelByIndex = [&](int selectedIdx)
+    {
+        if (selectedIdx == 0)
+        {
+            LevelData* data = levelManager.loadLevel("levels/level_1_1.json");
+            string errorReason = "";
+            if (data == nullptr)
+            {
+                levelScreen.showError("Could not load levels/level_1_1.json.");
+            }
+            else if (!validator.validateLevel(data, errorReason))
+            {
+                levelScreen.showError(errorReason);
+            }
+            else
+            {
+                levelScreen.startLevel(data, &level11Logic);
+            }
+            activeLevelIndex = 0;
+            currentScreen = SCREEN_LEVEL;
+        }
+        else if (selectedIdx == 1)
+        {
+            LevelData* data = levelManager.loadLevel("levels/level_1_2.json");
+            string errorReason = "";
+            if (data == nullptr)
+            {
+                levelScreen.showError("Could not load levels/level_1_2.json.");
+            }
+            else if (!validator.validateLevel(data, errorReason))
+            {
+                levelScreen.showError(errorReason);
+            }
+            else
+            {
+                levelScreen.startLevel(data, &level12Logic);
+            }
+            activeLevelIndex = 1;
+            currentScreen = SCREEN_LEVEL;
+        }
+        else if (selectedIdx == 2)
+        {
+            LevelData* data = levelManager.loadLevel("levels/level_2_1.json");
+            string errorReason = "";
+            if (data == nullptr)
+            {
+                levelScreen.showError("Could not load levels/level_2_1.json.");
+            }
+            else if (!validator.validateLevel(data, errorReason))
+            {
+                levelScreen.showError(errorReason);
+            }
+            else
+            {
+                levelScreen.startLevel(data, &level21Logic);
+            }
+            activeLevelIndex = 2;
+            currentScreen = SCREEN_LEVEL;
+        }
+        else if (selectedIdx == 3)
+        {
+            LevelData* dataA = levelManager.loadLevel("levels/level_2_2.json");
+            LevelData* dataB = nullptr;
+            string errorReason = "";
+            if (dataA == nullptr)
+            {
+                levelScreen.showError("Could not load levels/level_2_2.json.");
+            }
+            else
+            {
+                string trapPath = dataA->getTrapFile();
+                if (trapPath == "")
+                {
+                    trapPath = "levels/level_2_2_trap.json";
+                }
+                dataB = trapLevelManager.loadLevel(trapPath);
+                if (dataB == nullptr)
+                {
+                    levelScreen.showError("Could not load " + trapPath + ".");
+                }
+                else if (!validator.validateLevel(dataA, errorReason))
+                {
+                    levelScreen.showError(errorReason);
+                }
+                else if (!validator.validateLevel(dataB, errorReason))
+                {
+                    levelScreen.showError(errorReason);
+                }
+                else
+                {
+                    levelScreen.startLevel(dataA, dataB, &level22Logic);
+                }
+            }
+            activeLevelIndex = 3;
+            currentScreen = SCREEN_LEVEL;
+        }
+        else if (selectedIdx == 8)
+        {
+            LevelData* data = levelManager.loadLevel("levels/level_5_1.json");
+            string errorReason = "";
+            if (data == nullptr)
+            {
+                levelScreen.showError("Could not load levels/level_5_1.json.");
+            }
+            else if (!validator.validateLevel(data, errorReason))
+            {
+                levelScreen.showError(errorReason);
+            }
+            else
+            {
+                levelScreen.startLevel(data, &level51Logic);
+            }
+            activeLevelIndex = 8;
+            currentScreen = SCREEN_LEVEL;
+        }
+        else if (selectedIdx == 9)
+        {
+            LevelData* data = levelManager.loadLevel("levels/level_5_2.json");
+            string errorReason = "";
+            if (data == nullptr)
+            {
+                levelScreen.showError("Could not load levels/level_5_2.json.");
+            }
+            else if (!validator.validateLevel(data, errorReason))
+            {
+                levelScreen.showError(errorReason);
+            }
+            else
+            {
+                levelScreen.startLevel(data, &level52Logic);
+            }
+            activeLevelIndex = 9;
+            currentScreen = SCREEN_LEVEL;
+        }
+    };
+
+    // next playable stop index (jumps 2.2 -> 5.1 until acts 3 and 4 exist)
+    auto getNextLevelIndex = [](int idx) -> int
+    {
+        if (idx == 0) return 1;
+        if (idx == 1) return 2;
+        if (idx == 2) return 3;
+        if (idx == 3) return 8;
+        if (idx == 8) return 9;
+        return -1;
+    };
+
     while (window.isOpen())
     {
         sf::Event event;
@@ -79,6 +236,11 @@ int main()
         {
             if (event.type == sf::Event::Closed)
             {
+                if (currentScreen == SCREEN_LEVEL && levelScreen.isLevelCompleted() && activeLevelIndex >= 0)
+                {
+                    scoreManager.markLevelCompleted(activeLevelIndex, levelScreen.getEarnedStars());
+                    scoreManager.saveProgress("campaign_progress.txt");
+                }
                 window.close();
             }
             if (currentScreen == SCREEN_STARTUP)
@@ -134,157 +296,75 @@ int main()
             }
             else if (campAction == CAMPAIGN_ACTION_PLAY_LEVEL)
             {
-                // Level start dispatch by campaign stop index (0, 1, 2, 3, 8, 9 wired; stops 4 to 7 left blank for Acts 3 and 4)
                 int selectedIdx = campaign.getSelectedLevelIndex();
                 campaign.resetAction();
-                if (selectedIdx == 0)
-                {
-                    LevelData* data = levelManager.loadLevel("levels/level_1_1.json");
-                    string errorReason = "";
-                    if (data == nullptr)
-                    {
-                        levelScreen.showError("Could not load levels/level_1_1.json.");
-                    }
-                    else if (!validator.validateLevel(data, errorReason))
-                    {
-                        levelScreen.showError(errorReason);
-                    }
-                    else
-                    {
-                        levelScreen.startLevel(data, &level11Logic);
-                    }
-                    activeLevelIndex = 0;
-                    currentScreen = SCREEN_LEVEL;
-                }
-                else if (selectedIdx == 1)
-                {
-                    LevelData* data = levelManager.loadLevel("levels/level_1_2.json");
-                    string errorReason = "";
-                    if (data == nullptr)
-                    {
-                        levelScreen.showError("Could not load levels/level_1_2.json.");
-                    }
-                    else if (!validator.validateLevel(data, errorReason))
-                    {
-                        levelScreen.showError(errorReason);
-                    }
-                    else
-                    {
-                        levelScreen.startLevel(data, &level12Logic);
-                    }
-                    activeLevelIndex = 1;
-                    currentScreen = SCREEN_LEVEL;
-                }
-                else if (selectedIdx == 2)
-                {
-                    LevelData* data = levelManager.loadLevel("levels/level_2_1.json");
-                    string errorReason = "";
-                    if (data == nullptr)
-                    {
-                        levelScreen.showError("Could not load levels/level_2_1.json.");
-                    }
-                    else if (!validator.validateLevel(data, errorReason))
-                    {
-                        levelScreen.showError(errorReason);
-                    }
-                    else
-                    {
-                        levelScreen.startLevel(data, &level21Logic);
-                    }
-                    activeLevelIndex = 2;
-                    currentScreen = SCREEN_LEVEL;
-                }
-                else if (selectedIdx == 3)
-                {
-                    LevelData* dataA = levelManager.loadLevel("levels/level_2_2.json");
-                    LevelData* dataB = nullptr;
-                    string errorReason = "";
-                    if (dataA == nullptr)
-                    {
-                        levelScreen.showError("Could not load levels/level_2_2.json.");
-                    }
-                    else
-                    {
-                        string trapPath = dataA->getTrapFile();
-                        if (trapPath == "")
-                        {
-                            trapPath = "levels/level_2_2_trap.json";
-                        }
-                        dataB = trapLevelManager.loadLevel(trapPath);
-                        if (dataB == nullptr)
-                        {
-                            levelScreen.showError("Could not load " + trapPath + ".");
-                        }
-                        else if (!validator.validateLevel(dataA, errorReason))
-                        {
-                            levelScreen.showError(errorReason);
-                        }
-                        else if (!validator.validateLevel(dataB, errorReason))
-                        {
-                            levelScreen.showError(errorReason);
-                        }
-                        else
-                        {
-                            levelScreen.startLevel(dataA, dataB, &level22Logic);
-                        }
-                    }
-                    activeLevelIndex = 3;
-                    currentScreen = SCREEN_LEVEL;
-                }
-                else if (selectedIdx == 8)
-                {
-                    LevelData* data = levelManager.loadLevel("levels/level_5_1.json");
-                    string errorReason = "";
-                    if (data == nullptr)
-                    {
-                        levelScreen.showError("Could not load levels/level_5_1.json.");
-                    }
-                    else if (!validator.validateLevel(data, errorReason))
-                    {
-                        levelScreen.showError(errorReason);
-                    }
-                    else
-                    {
-                        levelScreen.startLevel(data, &level51Logic);
-                    }
-                    activeLevelIndex = 8;
-                    currentScreen = SCREEN_LEVEL;
-                }
-                else if (selectedIdx == 9)
-                {
-                    LevelData* data = levelManager.loadLevel("levels/level_5_2.json");
-                    string errorReason = "";
-                    if (data == nullptr)
-                    {
-                        levelScreen.showError("Could not load levels/level_5_2.json.");
-                    }
-                    else if (!validator.validateLevel(data, errorReason))
-                    {
-                        levelScreen.showError(errorReason);
-                    }
-                    else
-                    {
-                        levelScreen.startLevel(data, &level52Logic);
-                    }
-                    activeLevelIndex = 9;
-                    currentScreen = SCREEN_LEVEL;
-                }
+                startLevelByIndex(selectedIdx);
             }
         }
         else if (currentScreen == SCREEN_LEVEL)
         {
             levelScreen.update();
-            if (levelScreen.getAction() == LEVEL_ACTION_BACK)
+            int lvlAction = levelScreen.getAction();
+            if (lvlAction == LEVEL_ACTION_BACK)
             {
                 if (levelScreen.isLevelCompleted() && activeLevelIndex >= 0)
                 {
                     scoreManager.markLevelCompleted(activeLevelIndex, levelScreen.getEarnedStars());
+                    scoreManager.saveProgress("campaign_progress.txt");
                 }
                 activeLevelIndex = -1;
                 levelScreen.resetAction();
                 campaign.focusActiveStop();
                 currentScreen = SCREEN_CAMPAIGN;
             }
+            else if (lvlAction == LEVEL_ACTION_NEXT)
+            {
+                int earnedStars = levelScreen.getEarnedStars();
+                bool completed = levelScreen.isLevelCompleted();
+                int nextIdx = getNextLevelIndex(activeLevelIndex);
+                if (completed && activeLevelIndex >= 0)
+                {
+                    scoreManager.markLevelCompleted(activeLevelIndex, earnedStars);
+                    scoreManager.saveProgress("campaign_progress.txt");
+                }
+                levelScreen.resetAction();
+                if (completed && earnedStars >= 1 && nextIdx >= 0)
+                {
+                    startLevelByIndex(nextIdx);
+                }
+                else
+                {
+                    activeLevelIndex = -1;
+                    campaign.focusActiveStop();
+                    currentScreen = SCREEN_CAMPAIGN;
+                }
+            }
+        }
+
+        bool showFailure = (currentScreen == SCREEN_LEVEL && levelScreen.isFailureScreenShown());
+        if (showFailure && !alarmPlaying)
+        {
+            if (gameMusicLoaded)
+            {
+                gameMusic.pause();
+            }
+            if (alarmMusicLoaded)
+            {
+                alarmMusic.play();
+            }
+            alarmPlaying = true;
+        }
+        else if (!showFailure && alarmPlaying)
+        {
+            if (alarmMusicLoaded)
+            {
+                alarmMusic.stop();
+            }
+            if (gameMusicLoaded)
+            {
+                gameMusic.play();
+            }
+            alarmPlaying = false;
         }
 
         window.clear();

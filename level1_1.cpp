@@ -1,7 +1,7 @@
 #include "level1_1.h"
 using namespace std;
 
-void Level1_1::initEmpty()
+void Level1_1::initializeEmpty()
 {
     data = nullptr;
     scoreManager = nullptr;

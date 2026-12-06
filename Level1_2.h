@@ -5,7 +5,7 @@
 #include "level1_1.h"
 using namespace std;
 
-// Level 1.2 phase codes (plain const int, no enums)
+// phase codes
 const int PHASE_BFS = 0;
 const int PHASE_DFS = 1;
 const int PHASE_COMPONENTS = 2;
@@ -20,8 +20,6 @@ private:
     int phase;
     int status;
     int vertexCapacity;
-
-    // Active traversal state (dynamic arrays allocated with new[])
     bool* visited;
     int* parent;
     int* queue;
@@ -32,7 +30,7 @@ private:
     int* playerOrder;
     int playerOrderCount;
 
-    // Preserved completed BFS / DFS outputs for validation and ResultView
+    //for validation and ResultView
     int* completedBfsOrder;
     int completedBfsOrderCount;
     int* completedBfsParent;
@@ -61,7 +59,7 @@ private:
     int lastWrongVertex;
     int lastWrongEdge;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearArrays();
     void copyFrom(const Level1_2& other);
     void recordMistake();
@@ -74,19 +72,19 @@ private:
 public:
     Level1_2()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     Level1_2(LevelData* newData, ScoreManager* newScoreManager)
     {
-        initEmpty();
+        initializeEmpty();
         data = newData;
         scoreManager = newScoreManager;
     }
 
     Level1_2(const Level1_2& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -106,7 +104,6 @@ public:
     void run();
     void clearLastWrong();
 
-    // Getters for GUI and tests
     LevelData* getData() const;
     int getPhase() const;
     int getStatus() const;

@@ -52,7 +52,7 @@ private:
     bool showDistances;
     bool showFlowLabels;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearArrays();
     void allocateForGraph();
     void recomputePositions();
@@ -64,12 +64,12 @@ private:
 public:
     GraphRenderer()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     GraphRenderer(const GraphRenderer& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 

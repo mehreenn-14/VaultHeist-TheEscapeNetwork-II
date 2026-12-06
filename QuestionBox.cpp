@@ -2,7 +2,7 @@
 #include "Validator.h"
 using namespace std;
 
-void QuestionBox::initEmpty()
+void QuestionBox::initializeEmpty()
 {
     font = nullptr;
     panelX = 0.0f;
@@ -168,6 +168,7 @@ void QuestionBox::drawWrappedText(sf::RenderWindow& window, string text, float x
     outBottomY = curY;
 }
 
+// place option buttons and submit/next controls
 void QuestionBox::layoutButtons()
 {
     float pad = 14.0f;
@@ -275,6 +276,7 @@ void QuestionBox::setArea(float newX, float newY, float newW, float newH)
     layoutButtons();
 }
 
+// load prompt text and controls for current question
 void QuestionBox::loadQuestion(int index, int total, const Question& q, Graph* graph)
 {
     clearAnswerButtons();
@@ -433,6 +435,7 @@ int QuestionBox::handleEvent(const sf::Event& event, const sf::RenderWindow& win
     return QBOX_NONE;
 }
 
+// draw quiz panel, prompt, answer controls, and feedback
 void QuestionBox::draw(sf::RenderWindow& window, const Level1_1* logic) const
 {
     sf::RectangleShape panel(sf::Vector2f(panelW, panelH));

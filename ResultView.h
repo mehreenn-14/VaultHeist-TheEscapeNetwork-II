@@ -11,10 +11,10 @@
 #include "Level5_2.h"
 using namespace std;
 
-// Result view action codes (plain const int, no enums)
 const int RESULT_NONE = 0;
 const int RESULT_RETRY = 1;
 const int RESULT_BACK = 2;
+const int RESULT_NEXT = 3;
 
 class ResultView
 {
@@ -31,13 +31,11 @@ private:
     int maxHeat;
     string levelTitle;
 
-    // Dynamically allocated summary rows (three separate lines per entry)
     string* questionLines;
     string* refLines;
     string* expLines;
     int lineCount;
 
-    // Dynamically allocated buttons: RETRY, BACK, NEXT LEVEL (disabled)
     sf::RectangleShape* buttons;
     sf::Text* buttonTexts;
     string* buttonLabels;
@@ -45,7 +43,7 @@ private:
     int buttonCount;
     int hoveredButton;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearMemory();
     void allocateButtons();
     void layoutButtons();
@@ -57,13 +55,13 @@ private:
 public:
     ResultView()
     {
-        initEmpty();
+        initializeEmpty();
         allocateButtons();
     }
 
     ResultView(const ResultView& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -72,6 +70,7 @@ public:
 
     void setFont(const sf::Font* newFont);
     void setWindowSize(float newW, float newH);
+    void setNextLevelAvailable(bool available);
     void populate(const Level1_1* logic);
     void populate(const Level1_2* logic12);
     void populate(const Level2_1* logic21);

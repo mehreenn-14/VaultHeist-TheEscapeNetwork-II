@@ -10,7 +10,7 @@ void StartupScreen::centerText(sf::Text& text, float x, float y)
     text.setPosition(x, y);
 }
 
-// "cover" scaling: fills the window, keeps aspect ratio, crops the overflow, centred
+// scale background image to fill the window
 void StartupScreen::fitBackground()
 {
     sf::Vector2u size = bgTexture.getSize();
@@ -27,6 +27,7 @@ void StartupScreen::fitBackground()
     bgSprite.setPosition((windowW - drawnW) / 2.0f, (windowH - drawnH) / 2.0f);
 }
 
+// load title background, font, title text, and start button
 bool StartupScreen::load()
 {
     if (!bgTexture.loadFromFile("assets/backgrounds/startup_bg.png"))
@@ -115,6 +116,7 @@ bool StartupScreen::load()
     return true;
 }
 
+// build perimeter path for the glowing red border
 void StartupScreen::setupBorderGlow()
 {
     borderTrack.setSize(sf::Vector2f(windowW - 2.0f * borderPad, windowH - 2.0f * borderPad));
@@ -226,6 +228,7 @@ void StartupScreen::getCornerPoint(int cornerIndex, float halfThick, sf::Vector2
     }
 }
 
+// animate the red glow moving around the title box
 void StartupScreen::updateBorderGlow(float t)
 {
     float rectW = windowW - 2.0f * borderPad;
@@ -359,6 +362,7 @@ void StartupScreen::updateBorderGlow(float t)
     }
 }
 
+// handle start button hover, click, and enter/space
 void StartupScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& window)
 {
     if (stage != STAGE_READY)
@@ -421,6 +425,7 @@ void StartupScreen::update()
     }
 }
 
+// draw startup background, title card, glow border, and start button
 void StartupScreen::draw(sf::RenderWindow& window)
 {
     window.draw(bgSprite);

@@ -33,6 +33,7 @@ void MainMenuScreen::fitTextWidth(sf::Text& text, float maxWidth)
     }
 }
 
+// make angled corner box shape for menu panels
 void MainMenuScreen::buildChamferBox(sf::ConvexShape& shape, float x, float y, float w, float h, float cutTL, float cutTR, float cutBR, float cutBL)
 {
     shape.setPointCount(8);
@@ -60,7 +61,7 @@ void MainMenuScreen::setupLineSegment(sf::RectangleShape& line, sf::Vector2f a, 
     line.setFillColor(color);
 }
 
-// "cover" scaling, same as the startup screen
+// scale menu background to fill the window
 void MainMenuScreen::fitBackground()
 {
     sf::Vector2u size = bgTexture.getSize();
@@ -75,6 +76,7 @@ void MainMenuScreen::fitBackground()
     bgSprite.setPosition((windowW - size.x * scale) / 2.0f, (windowH - size.y * scale) / 2.0f);
 }
 
+// setup how-to-play popup panel and text
 void MainMenuScreen::setupHelp()
 {
     float cx = windowW / 2.0f;
@@ -133,6 +135,7 @@ void MainMenuScreen::setupHelp()
     centerText(helpHint, cx, cy + windowH * 0.34f);
 }
 
+// build city skyline silhouette at bottom of menu
 void MainMenuScreen::setupSkyline(float leftX, float rightX, float baselineY)
 {
     float totalW = rightX - leftX;
@@ -209,6 +212,7 @@ void MainMenuScreen::setupSkyline(float leftX, float rightX, float baselineY)
     }
 }
 
+// position menu frame, accents, and decorative lines
 void MainMenuScreen::setupBoxDesign()
 {
     // position the architectural menu monolith on the left so the center street canyon shines
@@ -365,6 +369,7 @@ void MainMenuScreen::setupBoxDesign()
     screenBrackets[3].setFillColor(sCol);
 }
 
+// load menu art, font, buttons, and help overlay
 bool MainMenuScreen::load()
 {
     if (!bgTexture.loadFromFile("assets/backgrounds/menu_bg.png"))
@@ -530,6 +535,7 @@ void MainMenuScreen::activate(int index)
     }
 }
 
+// handle menu button clicks, hover, and help popup close
 void MainMenuScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& window)
 {
     if (showHelp)
@@ -581,6 +587,7 @@ void MainMenuScreen::handleEvent(const sf::Event& event, const sf::RenderWindow&
     }
 }
 
+// animate menu button highlights and idle glow
 void MainMenuScreen::update()
 {
     float t = clock.getElapsedTime().asSeconds();
@@ -678,6 +685,7 @@ void MainMenuScreen::update()
     }
 }
 
+// draw menu background, framed box, skyline, buttons, and help popup
 void MainMenuScreen::draw(sf::RenderWindow& window)
 {
     window.draw(bgSprite);

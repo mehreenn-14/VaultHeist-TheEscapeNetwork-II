@@ -3,7 +3,7 @@ using namespace std;
 
 // ===================== BellmanRow =====================
 
-void BellmanRow::initEmpty()
+void BellmanRow::initializeEmpty()
 {
     vertexCount = 0;
     dist = nullptr;
@@ -89,7 +89,7 @@ BellmanRow::~BellmanRow()
 
 // ===================== Level2_2 =====================
 
-void Level2_2::initEmpty()
+void Level2_2::initializeEmpty()
 {
     dataRoundA = nullptr;
     dataRoundB = nullptr;
@@ -395,6 +395,7 @@ bool Level2_2::shouldRelaxCurrentEdge() const
     return (dist[u] + w < dist[v]);
 }
 
+// check relax/skip decision on current edge and step to next edge/pass
 int Level2_2::decide(bool playerRelax)
 {
     if (status != STATUS_PLAYING || stage != STAGE_PASSES)
@@ -524,6 +525,7 @@ int Level2_2::decide(bool playerRelax)
     return ANSWER_CORRECT;
 }
 
+// check negative cycle answer and move from round A to round B or finish
 int Level2_2::answerNegativeCycle(bool playerSaysYes)
 {
     if (status != STATUS_PLAYING || stage != STAGE_QUESTION)

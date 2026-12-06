@@ -20,30 +20,27 @@ private:
     bool findMinOutEdgeWeight(Graph* graph, int u, int v, int& outWeight) const;
 
 public:
-    Validator()
-    {
-    }
+    Validator(){}
 
     bool representationsAgree(Graph* graph) const;
     int degreeOf(Graph* graph, int v) const;
 
-    // Recomputes neighbours from adjacency list. Caller must delete[] the returned array.
+    // Recomputes neighbours from adjacency list
     int* neighboursOf(Graph* graph, int v, int& outCount) const;
 
-    bool checkAnswer(const Question& question, Graph* graph,
-        int answerNumber, const int* answerSet, int answerSetCount, int answerOption) const;
+    bool checkAnswer(const Question& question, Graph* graph,int answerNumber, const int* answerSet, int answerSetCount, int answerOption) const;
 
     bool matchesExpected(const Question& question, Graph* graph) const;
     bool validateTraversal(Graph* graph, int start, const int* order, int orderCount, const int* parent) const;
     bool validateComponents(Graph* graph, const int* componentId) const;
     bool isEdgeOnCycle(Graph* graph, int edgeIndex) const;
+
     bool validateDijkstraResult(Graph* graph, int source, const int* dist, const int* previous) const;
-    bool validateRoute(Graph* graph, int source, const int* route, int routeLength, int routeCost,
-        int target = -1, const int* dist = nullptr) const;
+    bool validateRoute(Graph* graph, int source, const int* route, int routeLength, int routeCost,int target = -1, const int* dist = nullptr) const;
     bool validateBellmanFordResult(Graph* graph, int source, const int* dist, bool negativeCycleFlag) const;
     bool hasNoDeadEnds(Graph* graph, int source, int target) const;
 
-    // Cut-points and max-flow validation (independent of GraphAlgorithms)
+    // Cut-points and max-flow validation
     int countComponents(Graph* graph) const;
     int countWithoutVertex(Graph* graph, int v) const;
     int countWithoutEdge(Graph* graph, int e) const;

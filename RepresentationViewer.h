@@ -1,11 +1,8 @@
 #pragma once
-
 #include <SFML/Graphics.hpp>
 #include <string>
 #include "Graph.h"
 using namespace std;
-
-// Representation tab codes (plain const int, no enums)
 const int TAB_LIST = 0;
 const int TAB_MATRIX = 1;
 const int TAB_EDGES = 2;
@@ -33,7 +30,7 @@ private:
     string* tabLabels;
     int tabCount;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearTabs();
     void allocateTabs();
     void layoutTabs();
@@ -48,13 +45,13 @@ private:
 public:
     RepresentationViewer()
     {
-        initEmpty();
+        initializeEmpty();
         allocateTabs();
     }
 
     RepresentationViewer(const RepresentationViewer& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 

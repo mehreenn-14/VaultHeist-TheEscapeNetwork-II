@@ -4,13 +4,13 @@
 #include "Graph.h"
 using namespace std;
 
-// Question type codes (plain const int, no enums)
+// Question codes
 const int Q_DEGREE = 0;
 const int Q_NEIGHBOURS = 1;
 const int Q_MATRIX = 2;
 const int Q_CHOICE = 3;
 
-// Level kind codes (plain const int, no enums)
+// Level codes 
 const int LEVEL_QUIZ = 0;
 const int LEVEL_TRAVERSAL = 1;
 const int LEVEL_DIJKSTRA = 2;
@@ -32,19 +32,19 @@ struct Question
 
     Question()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     Question(const Question& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
     Question& operator=(const Question& other);
     ~Question();
 
-    void initEmpty();
+    void initializeEmpty();
     void clear();
     void copyFrom(const Question& other);
     void setExpectedSet(const int* newSet, int newCount);
@@ -64,7 +64,7 @@ private:
     Question* questions;
     int qcount;
 
-    // Traversal level expected outputs (dynamic arrays owned by LevelData)
+    // Traversal level expected outputs
     int* expectedBfsOrder;
     int expectedBfsOrderCount;
     int* expectedBfsParent;
@@ -91,7 +91,7 @@ private:
     bool expectedNegativeCycle;
     string trapFile;
 
-    // Cut-points and max-flow level fields (Levels 5.1 and 5.2)
+    // (Levels 5.1 and 5.2)
     int sink;
     int* expectedBridges;
     int expectedBridgesCount;
@@ -106,7 +106,7 @@ private:
     int* expectedCutSet;
     int expectedCutSetCount;
 
-    void initEmpty();
+    void initializeEmpty();
     void clear();
     void copyFrom(const LevelData& other);
     void copyIntArray(int*& dest, int& destCount, const int* src, int srcCount);
@@ -114,12 +114,12 @@ private:
 public:
     LevelData()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     LevelData(const LevelData& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 

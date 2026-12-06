@@ -90,6 +90,7 @@ bool Validator::arraysEqual(const int* arrA, int countA, const int* arrB, int co
     return true;
 }
 
+// BFS ignoring one edge to see if endpoints still connect
 void Validator::markReachableSkippingEdge(Graph* graph, int start, int skipU, int skipV, bool* reachable) const
 {
     if (graph == nullptr || reachable == nullptr || !graph->hasVertex(start))
@@ -131,6 +132,7 @@ void Validator::markReachableSkippingEdge(Graph* graph, int start, int skipU, in
     delete[] q;
 }
 
+// mark all nodes reachable following edge directions
 void Validator::markDirectedReachable(Graph* graph, int start, bool* reachable) const
 {
     if (graph == nullptr || reachable == nullptr || !graph->hasVertex(start))
@@ -242,6 +244,7 @@ string Validator::formatDistrictList(Graph* graph, const int* ids, int count) co
     return result;
 }
 
+// make sure adj list, matrix, and edge list all match
 bool Validator::representationsAgree(Graph* graph) const
 {
     if (graph == nullptr || graph->getVertexCount() <= 0)
@@ -434,6 +437,7 @@ bool Validator::matchesExpected(const Question& question, Graph* graph) const
     return false;
 }
 
+// check BFS/DFS order has no duplicates and valid parents
 bool Validator::validateTraversal(Graph* graph, int start, const int* order, int orderCount, const int* parent) const
 {
     if (graph == nullptr || !graph->hasVertex(start) || order == nullptr || parent == nullptr || orderCount <= 0)
@@ -526,6 +530,7 @@ bool Validator::validateTraversal(Graph* graph, int start, const int* order, int
     return valid;
 }
 
+// check component IDs are valid and edges stay in same group
 bool Validator::validateComponents(Graph* graph, const int* componentId) const
 {
     if (graph == nullptr || componentId == nullptr || graph->getVertexCount() <= 0)
@@ -624,6 +629,7 @@ bool Validator::validateComponents(Graph* graph, const int* componentId) const
     return valid;
 }
 
+// edge is on a cycle if its endpoints still connect without it
 bool Validator::isEdgeOnCycle(Graph* graph, int edgeIndex) const
 {
     if (graph == nullptr || edgeIndex < 0 || edgeIndex >= graph->getEdgeCount())
@@ -656,6 +662,7 @@ bool Validator::isEdgeOnCycle(Graph* graph, int edgeIndex) const
     return onCycle;
 }
 
+// verify dijkstra distances and parent links
 bool Validator::validateDijkstraResult(Graph* graph, int source, const int* dist, const int* previous) const
 {
     if (graph == nullptr || dist == nullptr || previous == nullptr || !graph->hasVertex(source))
@@ -760,6 +767,7 @@ bool Validator::validateDijkstraResult(Graph* graph, int source, const int* dist
     return valid;
 }
 
+// check driven path uses valid edges and matches total cost
 bool Validator::validateRoute(Graph* graph, int source, const int* route, int routeLength, int routeCost,
     int target, const int* dist) const
 {
@@ -802,6 +810,7 @@ bool Validator::validateRoute(Graph* graph, int source, const int* route, int ro
     return true;
 }
 
+// verify bellman-ford distances or negative cycle result
 bool Validator::validateBellmanFordResult(Graph* graph, int source, const int* dist, bool negativeCycleFlag) const
 {
     if (graph == nullptr || dist == nullptr || !graph->hasVertex(source))
@@ -877,6 +886,7 @@ bool Validator::validateBellmanFordResult(Graph* graph, int source, const int* d
     return valid;
 }
 
+// check every reachable node from source can still reach target
 bool Validator::hasNoDeadEnds(Graph* graph, int source, int target) const
 {
     if (graph == nullptr || !graph->hasVertex(source) || !graph->hasVertex(target))
@@ -916,6 +926,7 @@ bool Validator::hasNoDeadEnds(Graph* graph, int source, int target) const
     return ok;
 }
 
+// count connected components on the full graph
 int Validator::countComponents(Graph* graph) const
 {
     if (graph == nullptr || graph->getVertexCount() <= 0)
@@ -971,6 +982,7 @@ int Validator::countComponents(Graph* graph) const
     return count;
 }
 
+// count connected components after removing one vertex
 int Validator::countWithoutVertex(Graph* graph, int v) const
 {
     if (graph == nullptr || graph->getVertexCount() <= 0)
@@ -1030,6 +1042,7 @@ int Validator::countWithoutVertex(Graph* graph, int v) const
     return count;
 }
 
+// count connected components after removing one edge
 int Validator::countWithoutEdge(Graph* graph, int e) const
 {
     if (graph == nullptr || graph->getVertexCount() <= 0)
@@ -1090,6 +1103,7 @@ int Validator::countWithoutEdge(Graph* graph, int e) const
     return count;
 }
 
+// verify bridges and cut vertices by removing each one
 bool Validator::checkCutPoints(Graph* graph, CutResult& result) const
 {
     if (graph == nullptr || graph->getVertexCount() <= 0)
@@ -1129,6 +1143,7 @@ bool Validator::checkCutPoints(Graph* graph, CutResult& result) const
     return true;
 }
 
+// sum capacities of edges going from S side to T side
 int Validator::cutValue(Graph* graph, const bool side[]) const
 {
     if (graph == nullptr || side == nullptr)
@@ -1157,6 +1172,7 @@ int Validator::cutValue(Graph* graph, const bool side[]) const
     return total;
 }
 
+// check capacity limits, flow conservation, and max-flow equals min-cut
 bool Validator::checkMaxFlow(Graph* graph, int source, int sink, FlowResult& result) const
 {
     if (graph == nullptr || !graph->hasVertex(source) || !graph->hasVertex(sink) || source == sink)
@@ -1277,6 +1293,7 @@ bool Validator::validateLevel(LevelData* levelData) const
     return validateLevel(levelData, reason);
 }
 
+// check loaded level graph and verify expected answers
 bool Validator::validateLevel(LevelData* levelData, string& errorReason) const
 {
     errorReason = "";
@@ -1404,7 +1421,7 @@ bool Validator::validateLevel(LevelData* levelData, string& errorReason) const
 
         // 3. Recompute and compare connected components
         int* compId = nullptr;
-        algos.findComponents(graph, compId);
+        algos.findConnectedComponents(graph, compId);
 
         if (!validateComponents(graph, compId))
         {

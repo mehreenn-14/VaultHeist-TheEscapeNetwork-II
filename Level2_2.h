@@ -7,11 +7,11 @@
 #include "level1_1.h"
 using namespace std;
 
-// Level 2.2 stage codes (plain const int, no enums)
+// stage codes 
 const int STAGE_PASSES = 0;
 const int STAGE_QUESTION = 1;
 
-// Per-edge visual feedback codes for Bellman-Ford passes
+// for gui
 const int BF_EDGE_NONE = 0;
 const int BF_EDGE_RELAXED = 1;
 const int BF_EDGE_SKIPPED = 2;
@@ -31,19 +31,19 @@ struct BellmanRow
 
     BellmanRow()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     BellmanRow(const BellmanRow& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
     BellmanRow& operator=(const BellmanRow& other);
     ~BellmanRow();
 
-    void initEmpty();
+    void initializeEmpty();
     void clear();
     void copyFrom(const BellmanRow& other);
     void allocate(int newVertexCount);
@@ -57,7 +57,7 @@ private:
     ScoreManager* scoreManager;
 
     int round;       // 0 = Round A, 1 = Round B
-    int passNumber;  // 1..V (pass V is the final check pass)
+    int passNumber;  // 1..V 
     int totalPasses; // V
     int edgeIndex;   // 0..E-1
     int stage;
@@ -71,7 +71,7 @@ private:
     bool currentRoundHasNegCycle;
     bool checkPassRelaxedAny;
 
-    // Preserved Round A final distances for ResultView
+    // Preserved for ResultView
     int* roundAFinalDist;
     int* roundAFinalPrev;
     int roundAVertexCount;
@@ -84,7 +84,7 @@ private:
 
     string lastMessage;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearArrays();
     void copyFrom(const Level2_2& other);
     void beginRound(int newRound);
@@ -95,12 +95,12 @@ private:
 public:
     Level2_2()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     Level2_2(LevelData* newRoundA, LevelData* newRoundB, ScoreManager* newScoreManager)
     {
-        initEmpty();
+        initializeEmpty();
         dataRoundA = newRoundA;
         dataRoundB = newRoundB;
         scoreManager = newScoreManager;
@@ -108,7 +108,7 @@ public:
 
     Level2_2(const Level2_2& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -125,7 +125,6 @@ public:
     bool step();
     void run();
 
-    // Getters for GUI and tests
     LevelData* getRoundAData() const;
     LevelData* getRoundBData() const;
     LevelData* getCurrentData() const;

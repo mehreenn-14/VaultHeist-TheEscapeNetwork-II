@@ -7,7 +7,7 @@
 #include "level1_1.h"
 using namespace std;
 
-// Level 2.1 phase codes (plain const int, no enums)
+// phase codes 
 const int PHASE_DIJKSTRA = 0;
 const int PHASE_ROUTE = 1;
 
@@ -23,19 +23,19 @@ struct DijkstraRow
 
     DijkstraRow()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     DijkstraRow(const DijkstraRow& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
     DijkstraRow& operator=(const DijkstraRow& other);
     ~DijkstraRow();
 
-    void initEmpty();
+    void initializeEmpty();
     void clear();
     void copyFrom(const DijkstraRow& other);
     void allocate(int newVertexCount);
@@ -73,7 +73,7 @@ private:
     int lastSettledVertex;
     string lastMessage;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearArrays();
     void copyFrom(const Level2_1& other);
     void appendHistoryRow(const DijkstraRow& newRow);
@@ -86,19 +86,19 @@ private:
 public:
     Level2_1()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     Level2_1(LevelData* newData, ScoreManager* newScoreManager)
     {
-        initEmpty();
+        initializeEmpty();
         data = newData;
         scoreManager = newScoreManager;
     }
 
     Level2_1(const Level2_1& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -114,7 +114,6 @@ public:
     void run();
     void clearLastWrong();
 
-    // Getters for GUI and tests
     LevelData* getData() const;
     int getPhase() const;
     int getStatus() const;

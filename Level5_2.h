@@ -7,7 +7,7 @@
 #include "level1_1.h"
 using namespace std;
 
-// Level 5.2 stage codes (plain const int, no enums)
+// stage codes
 const int STAGE_PATH = 0;
 const int STAGE_CUT = 1;
 
@@ -36,7 +36,7 @@ private:
     int augCapacity;
     string lastMessage;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearArrays();
     void copyFrom(const Level5_2& other);
     void appendAugLog(string entry);
@@ -46,19 +46,19 @@ private:
 public:
     Level5_2()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     Level5_2(LevelData* newData, ScoreManager* newScoreManager)
     {
-        initEmpty();
+        initializeEmpty();
         data = newData;
         scoreManager = newScoreManager;
     }
 
     Level5_2(const Level5_2& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -78,7 +78,6 @@ public:
     void run();
     int getStars() const;
 
-    // Readers for GUI and tests
     LevelData* getData() const;
     int getStage() const;
     int getStatus() const;

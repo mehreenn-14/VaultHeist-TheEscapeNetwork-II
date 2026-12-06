@@ -60,7 +60,7 @@ private:
     int selectedLevelIndex;
     int action;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearMemory();
     void allocateMapData();
     void copyFrom(const CampaignScreen& other);
@@ -81,7 +81,7 @@ private:
 public:
     CampaignScreen(float width, float height)
     {
-        initEmpty();
+        initializeEmpty();
         windowW = width;
         windowH = height;
         allocateMapData();
@@ -89,7 +89,7 @@ public:
 
     CampaignScreen(const CampaignScreen& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 

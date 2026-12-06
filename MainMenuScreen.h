@@ -1,11 +1,8 @@
-#ifndef MAINMENUSCREEN_H
-#define MAINMENUSCREEN_H
-
 #include <SFML/Graphics.hpp>
 #include <string>
 using namespace std;
 
-// Results returned by the menu (plain int constants, no enums)
+// Results returned by the menu 
 const int MENU_NONE = 0;
 const int MENU_START_CAMPAIGN = 1;
 const int MENU_EXIT = 2;
@@ -32,7 +29,6 @@ private:
     sf::Text buttonTexts[MENU_BUTTON_COUNT];
     string buttonLabels[MENU_BUTTON_COUNT];
 
-    // classy city/streets architectural box & accents
     sf::RectangleShape dimPanel;
     sf::ConvexShape panelShadow;
     sf::ConvexShape panelOuterGlow;
@@ -45,16 +41,13 @@ private:
     sf::RectangleShape bevelHighlights[2];
     sf::RectangleShape screenBrackets[4];
 
-    // escape-network mini-constellation in box header
     sf::CircleShape headerNodes[HEADER_NET_NODES];
     sf::RectangleShape headerEdges[HEADER_NET_EDGES];
 
-    // street dashed road-stripe divider
     sf::RectangleShape curbTop;
     sf::RectangleShape curbBottom;
     sf::RectangleShape roadDashes[ROAD_DASH_COUNT];
 
-    // sleek chamfered street-plate buttons & route markers
     sf::ConvexShape buttonPlates[MENU_BUTTON_COUNT];
     sf::RectangleShape buttonAccents[MENU_BUTTON_COUNT];
     sf::CircleShape buttonNodes[MENU_BUTTON_COUNT];
@@ -66,7 +59,6 @@ private:
     float buttonBaseY[MENU_BUTTON_COUNT];
     float hoverAnim[MENU_BUTTON_COUNT];
 
-    // built-in architectural city skyline at bottom of the box
     sf::RectangleShape skylineBuildings[SKYLINE_BUILDINGS];
     sf::RectangleShape skylineWindows[SKYLINE_WINDOWS];
     float windowPhase[SKYLINE_WINDOWS];
@@ -143,4 +135,3 @@ public:
     void resetResult() { result = MENU_NONE; }
 };
 
-#endif

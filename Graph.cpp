@@ -2,7 +2,7 @@
 #include <iostream>
 using namespace std;
 
-void Graph::initEmpty()
+void Graph::initializeEmpty()
 {
     vertices = nullptr;
     edges = nullptr;
@@ -16,6 +16,7 @@ void Graph::initEmpty()
     eCapacity = 0;
 }
 
+// allocate vertex, edge, adj list, and matrix arrays
 void Graph::allocateStorage(int V, int E)
 {
     if (V <= 0)
@@ -177,6 +178,7 @@ void Graph::addVertex(int newId, string newLabel, float newX, float newY)
     vertices[newId] = Vertex(newX, newY, newId, newLabel);
 }
 
+// add neighbour to adj list without duplicates
 void Graph::addToAdjList(int v, int neighbour, int edgeIndex)
 {
     if (v < 0 || v >= vCount || neighbour < 0 || neighbour >= vCount)
@@ -184,7 +186,6 @@ void Graph::addToAdjList(int v, int neighbour, int edgeIndex)
         return;
     }
 
-    // Grow this vertex's adjacency list and parallel edge-index list together if full
     if (adjCount[v] >= adjCapacity[v])
     {
         int newCap = adjCapacity[v] * 2;
@@ -207,6 +208,7 @@ void Graph::addToAdjList(int v, int neighbour, int edgeIndex)
     adjCount[v]++;
 }
 
+// store edge in list, matrix, and adj list
 void Graph::addEdge(int f, int t, int w, int c, bool d)
 {
     if (f < 0 || f >= vCount || t < 0 || t >= vCount)
@@ -214,7 +216,6 @@ void Graph::addEdge(int f, int t, int w, int c, bool d)
         return;
     }
 
-    // Grow the edge list dynamically if needed
     if (eCount >= eCapacity)
     {
         int newCap = (eCapacity > 0) ? eCapacity * 2 : 2;
@@ -232,7 +233,6 @@ void Graph::addEdge(int f, int t, int w, int c, bool d)
     edges[edgeIdx] = Edge(edgeIdx, w, c, d, f, t);
     eCount++;
 
-    // Keep all three representations synchronized from this edge input
     matrix[f][t] = 1;
     addToAdjList(f, t, edgeIdx);
 

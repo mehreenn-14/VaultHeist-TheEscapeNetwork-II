@@ -162,7 +162,7 @@ static void testComponentsAndCycles()
     multi.addEdge(3, 4, 1, 0, false);
 
     int* compId = nullptr;
-    int compCount = algos.findComponents(&multi, compId);
+    int compCount = algos.findConnectedComponents(&multi, compId);
     check(compCount == 3, "Multiple-component graph reports 3 components");
     check(validator.validateComponents(&multi, compId), "validateComponents passes on 3-component graph");
     check(!algos.hasCycle(&multi), "Acyclic forest reports hasCycle == false");
@@ -175,7 +175,7 @@ static void testComponentsAndCycles()
     tree.addEdge(0, 2, 1, 0, false);
     tree.addEdge(2, 3, 1, 0, false);
 
-    compCount = algos.findComponents(&tree, compId);
+    compCount = algos.findConnectedComponents(&tree, compId);
     check(compCount == 1 && validator.validateComponents(&tree, compId), "Tree has 1 component and passes validateComponents");
     check(!algos.hasCycle(&tree), "Tree gives hasCycle == false");
     check(!validator.isEdgeOnCycle(&tree, 0) && !validator.isEdgeOnCycle(&tree, 2), "Every tree edge is a bridge (isEdgeOnCycle == false)");
@@ -189,7 +189,7 @@ static void testComponentsAndCycles()
     tri.addEdge(2, 0, 1, 0, false); // e2: cycle
     tri.addEdge(2, 3, 1, 0, false); // e3: bridge
 
-    compCount = algos.findComponents(&tri, compId);
+    compCount = algos.findConnectedComponents(&tri, compId);
     check(compCount == 1 && validator.validateComponents(&tri, compId), "Triangle+bridge has 1 component");
     check(algos.hasCycle(&tri), "Triangle gives hasCycle == true");
     check(validator.isEdgeOnCycle(&tri, 0) && validator.isEdgeOnCycle(&tri, 1) && validator.isEdgeOnCycle(&tri, 2),
@@ -473,7 +473,7 @@ static void printExecutionEvidence()
 
     GraphAlgorithms algos;
     int* compId = nullptr;
-    int compCount = algos.findComponents(graph, compId);
+    int compCount = algos.findConnectedComponents(graph, compId);
     cout << "Connected Components Count: " << compCount << endl;
     printIntArray("Component IDs", compId, V);
     bool cyc = algos.hasCycle(graph);

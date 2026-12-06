@@ -14,7 +14,7 @@ int minOf(int a, int b);
 class CutResult
 {
 private:
-    void initEmpty();
+    void initializeEmpty();
     void clear();
     void copyFrom(const CutResult& other);
 
@@ -33,18 +33,18 @@ public:
 
     CutResult()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     CutResult(int newVertices, int newEdges)
     {
-        initEmpty();
+        initializeEmpty();
         allocate(newVertices, newEdges);
     }
 
     CutResult(const CutResult& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -70,7 +70,7 @@ public:
 class FlowResult
 {
 private:
-    void initEmpty();
+    void initializeEmpty();
     void clear();
     void copyFrom(const FlowResult& other);
 
@@ -82,18 +82,18 @@ public:
 
     FlowResult()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     FlowResult(int newVertices)
     {
-        initEmpty();
+        initializeEmpty();
         allocate(newVertices);
     }
 
     FlowResult(const FlowResult& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -129,7 +129,7 @@ public:
     void startDfs(Graph* graph, int start, int*& order, int& orderCount, int*& parent) const;
 
     // Connected components in O(V + E). Allocates componentId with new[]; caller must delete[]. Returns component count.
-    int findComponents(Graph* graph, int*& componentId) const;
+    int findConnectedComponents(Graph* graph, int*& componentId) const;
 
     // Undirected cycle detection in O(V + E). Assumes no parallel edges.
     bool hasCycle(Graph* graph) const;

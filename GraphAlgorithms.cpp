@@ -3,7 +3,7 @@
 #include <iostream>
 using namespace std;
 
-// BFS based on lab task1.cpp. Time complexity: O(V + E) using adjacency lists.
+// standard BFS from start using a queue
 void GraphAlgorithms::bfs(Graph* graph, int start, int*& order, int& orderCount, int*& parent) const
 {
     order = nullptr;
@@ -34,6 +34,7 @@ void GraphAlgorithms::bfs(Graph* graph, int start, int*& order, int& orderCount,
     rear++;
     visited[start] = true;
 
+    // visit neighbours level by level
     while (front < rear)
     {
         int current = queue[front];
@@ -60,9 +61,8 @@ void GraphAlgorithms::bfs(Graph* graph, int start, int*& order, int& orderCount,
     delete[] queue;
 }
 
-// Recursive DFS based on lab task2.cpp. Time complexity: O(V + E) using adjacency lists.
-void GraphAlgorithms::dfs(Graph* graph, int current, bool* visited,
-    int* order, int& orderCount, int* parent, int parentVertex) const
+// recursive DFS going deep first
+void GraphAlgorithms::dfs(Graph* graph, int current, bool* visited,int* order, int& orderCount, int* parent, int parentVertex) const
 {
     if (graph == nullptr || visited == nullptr || order == nullptr || parent == nullptr)
     {
@@ -74,8 +74,8 @@ void GraphAlgorithms::dfs(Graph* graph, int current, bool* visited,
     order[orderCount] = current;
     orderCount++;
 
-    int deg = graph->getNeighbourCount(current);
-    for (int i = 0; i < deg; i++)
+    int degree = graph->getNeighbourCount(current);
+    for (int i = 0; i < degree; i++)
     {
         int adjVertex = graph->getNeighbour(current, i);
         if (!visited[adjVertex])
@@ -85,7 +85,7 @@ void GraphAlgorithms::dfs(Graph* graph, int current, bool* visited,
     }
 }
 
-// Wrapper matching task2.cpp startDFS. Time complexity: O(V + E).
+// setup arrays and start DFS
 void GraphAlgorithms::startDfs(Graph* graph, int start, int*& order, int& orderCount, int*& parent) const
 {
     order = nullptr;
@@ -113,13 +113,14 @@ void GraphAlgorithms::startDfs(Graph* graph, int start, int*& order, int& orderC
     delete[] visited;
 }
 
+// mark all nodes in the same component
 void GraphAlgorithms::dfsMarkComponent(Graph* graph, int current, bool* visited, int* componentId, int compId) const
 {
     visited[current] = true;
     componentId[current] = compId;
 
-    int deg = graph->getNeighbourCount(current);
-    for (int i = 0; i < deg; i++)
+    int degree = graph->getNeighbourCount(current);
+    for (int i = 0; i < degree; i++)
     {
         int adjVertex = graph->getNeighbour(current, i);
         if (!visited[adjVertex])
@@ -129,8 +130,8 @@ void GraphAlgorithms::dfsMarkComponent(Graph* graph, int current, bool* visited,
     }
 }
 
-// Connected components based on lab task2.cpp findConnectedComponents. Time complexity: O(V + E).
-int GraphAlgorithms::findComponents(Graph* graph, int*& componentId) const
+// count and label each connected component
+int GraphAlgorithms::findConnectedComponents(Graph* graph, int*& componentId) const
 {
     componentId = nullptr;
 
@@ -163,14 +164,13 @@ int GraphAlgorithms::findComponents(Graph* graph, int*& componentId) const
     return componentCount;
 }
 
-// Simple recursive DFS cycle check for undirected graphs.
-// Assumes no parallel edges (Graph::addToAdjList deduplicates neighbours). Time complexity: O(V + E).
+// check if we hit a visited node that isnt our parent
 bool GraphAlgorithms::dfsHasCycle(Graph* graph, int current, bool* visited, int parentVertex) const
 {
     visited[current] = true;
 
-    int deg = graph->getNeighbourCount(current);
-    for (int i = 0; i < deg; i++)
+    int degree = graph->getNeighbourCount(current);
+    for (int i = 0; i < degree; i++)
     {
         int adjVertex = graph->getNeighbour(current, i);
         if (!visited[adjVertex])
@@ -189,7 +189,7 @@ bool GraphAlgorithms::dfsHasCycle(Graph* graph, int current, bool* visited, int 
     return false;
 }
 
-// Checks every component for an undirected cycle in O(V + E). Assumes no parallel edges.
+// check every component for a cycle
 bool GraphAlgorithms::hasCycle(Graph* graph) const
 {
     if (graph == nullptr || graph->getVertexCount() <= 0)
@@ -221,8 +221,7 @@ bool GraphAlgorithms::hasCycle(Graph* graph) const
     return foundCycle;
 }
 
-// Dijkstra's algorithm based on Shortest_path_Graph slide 14.
-// Using MinHeap with lazy outdated-entry skipping gives O((V + E) log V) time (manual Section 5).
+// shortest paths with min-heap, non-negative weights only
 bool GraphAlgorithms::dijkstra(Graph* graph, int source, int* dist, int* previous) const
 {
     if (graph == nullptr || dist == nullptr || previous == nullptr || !graph->hasVertex(source))
@@ -233,7 +232,7 @@ bool GraphAlgorithms::dijkstra(Graph* graph, int source, int* dist, int* previou
     int V = graph->getVertexCount();
     int E = graph->getEdgeCount();
 
-    // Reject any graph containing a negative street cost before running Dijkstra
+    // stop if any edge has a negative weight
     for (int i = 0; i < E; i++)
     {
         if (graph->getEdge(i).weight < 0)
@@ -245,7 +244,6 @@ bool GraphAlgorithms::dijkstra(Graph* graph, int source, int* dist, int* previou
 
     bool* settled = new bool[V];
 
-    // Slide 14 lines 2-4: initialize all distances to infinity and previous to undefined (-1)
     for (int v = 0; v < V; v++)
     {
         dist[v] = INF;
@@ -253,29 +251,26 @@ bool GraphAlgorithms::dijkstra(Graph* graph, int source, int* dist, int* previou
         settled[v] = false;
     }
 
-    // Slide 14 line 5: distance from source to itself is 0
+    // distance from source to itself is 0
     dist[source] = 0;
 
-    // Slide 14 line 6: place source into MinHeap priority queue Q with distance 0
     MinHeap pq;
     pq.push(source, 0);
 
-    // Slide 14 line 7: repeat while Q is not empty
     while (!pq.isEmpty())
     {
-        // Slide 14 lines 8-9: extract node u in Q with smallest dist[] and remove it from Q
         int u = -1;
         int uDist = INF;
         pq.popMin(u, uDist);
 
-        // Skip outdated heap entries for vertices already settled
+        // skip if this node is already finalized
         if (settled[u])
         {
             continue;
         }
         settled[u] = true;
 
-        // Slide 14 line 10: inspect each outgoing neighbor v of u
+        // try to improve distance to each neighbour
         int outCount = graph->getOutCount(u);
         for (int i = 0; i < outCount; i++)
         {
@@ -283,10 +278,8 @@ bool GraphAlgorithms::dijkstra(Graph* graph, int source, int* dist, int* previou
             int edgeIdx = graph->getOutEdgeIndex(u, i);
             int w = graph->getEdge(edgeIdx).weight;
 
-            // Slide 14 line 11: compute candidate distance alt = dist[u] + dist_between(u, v)
             int alt = dist[u] + w;
 
-            // Slide 14 lines 12-14: relax (u, v) if alt improves dist[v]
             if (alt < dist[v])
             {
                 dist[v] = alt;
@@ -300,8 +293,7 @@ bool GraphAlgorithms::dijkstra(Graph* graph, int source, int* dist, int* previou
     return true;
 }
 
-// Bellman-Ford algorithm based on Shortest_path_Graph slide 21.
-// Runs exactly V - 1 passes over the edge array in order, plus 1 negative-cycle check pass. Time: O(V * E).
+// relax all edges V-1 times, then check for negative cycle
 bool GraphAlgorithms::bellmanFord(Graph* graph, int source, int* dist, int* previous) const
 {
     if (graph == nullptr || dist == nullptr || previous == nullptr || !graph->hasVertex(source))
@@ -312,17 +304,15 @@ bool GraphAlgorithms::bellmanFord(Graph* graph, int source, int* dist, int* prev
     int V = graph->getVertexCount();
     int E = graph->getEdgeCount();
 
-    // Slide 21 line 1: initialize all distances to infinity and previous to undefined (-1)
     for (int v = 0; v < V; v++)
     {
         dist[v] = INF;
         previous[v] = -1;
     }
 
-    // Slide 21 line 2: set source distance to 0
     dist[source] = 0;
 
-    // Slide 21 lines 3-5: relax every edge in edge-list order for exactly V - 1 passes (no early exit)
+    // relax every edge V-1 times
     for (int i = 1; i <= V - 1; i++)
     {
         for (int eIdx = 0; eIdx < E; eIdx++)
@@ -332,7 +322,6 @@ bool GraphAlgorithms::bellmanFord(Graph* graph, int source, int* dist, int* prev
             int v = e.to;
             int w = e.weight;
 
-            // Skip unreachable u so INF + w cannot overflow or relax unreachable components
             if (dist[u] != INF)
             {
                 int alt = dist[u] + w;
@@ -343,7 +332,6 @@ bool GraphAlgorithms::bellmanFord(Graph* graph, int source, int* dist, int* prev
                 }
             }
 
-            // If undirected, also check the reverse direction (v -> u)
             if (!e.directed && dist[v] != INF)
             {
                 int alt = dist[v] + w;
@@ -356,7 +344,7 @@ bool GraphAlgorithms::bellmanFord(Graph* graph, int source, int* dist, int* prev
         }
     }
 
-    // Slide 21 lines 6-7: Negative Cycle Step (check if any reachable edge can still relax)
+    // extra pass to catch negative cycles
     for (int eIdx = 0; eIdx < E; eIdx++)
     {
         Edge e = graph->getEdge(eIdx);
@@ -377,7 +365,6 @@ bool GraphAlgorithms::bellmanFord(Graph* graph, int source, int* dist, int* prev
     return false;
 }
 
-// Plain minimum helper (no <algorithm> header)
 int minOf(int a, int b)
 {
     if (a < b)
@@ -389,7 +376,7 @@ int minOf(int a, int b)
 
 // ===================== CutResult =====================
 
-void CutResult::initEmpty()
+void CutResult::initializeEmpty()
 {
     vertexCount = 0;
     edgeCount = 0;
@@ -624,7 +611,7 @@ int CutResult::getTimer() const
 
 // ===================== FlowResult =====================
 
-void FlowResult::initEmpty()
+void FlowResult::initializeEmpty()
 {
     vertexCount = 0;
     flow = nullptr;
@@ -741,13 +728,9 @@ int FlowResult::getMaxFlow() const
     return maxFlow;
 }
 
-// ===================== Bridges & Articulation Points =====================
-
-// Recursive DFS computing discovery and low-link times in O(V + E).
-// Assumes no parallel streets (same as Level 1.2 cycle code).
+// DFS for bridges and cut vertices using disc and low times
 void GraphAlgorithms::visitLowLink(Graph* graph, int u, int parentVertex, CutResult& result) const
 {
-    // Record when this district was reached and its initial lowest reachable number
     result.disc[u] = result.timer;
     result.low[u] = result.timer;
     result.timer++;
@@ -760,13 +743,13 @@ void GraphAlgorithms::visitLowLink(Graph* graph, int u, int parentVertex, CutRes
         int v = graph->getNeighbour(u, i);
         int e = graph->getOutEdgeIndex(u, i);
 
-        // Do not walk back along the street we arrived on
+        // skip edge back to parent
         if (v == parentVertex)
         {
             continue;
         }
 
-        // Unnumbered neighbour: follow tree street deeper
+        // unvisited neighbour, go deeper and update low
         if (result.disc[v] == -1)
         {
             children++;
@@ -774,13 +757,13 @@ void GraphAlgorithms::visitLowLink(Graph* graph, int u, int parentVertex, CutRes
             visitLowLink(graph, v, u, result);
             result.low[u] = minOf(result.low[u], result.low[v]);
 
-            // Street (u, v) is a bridge when v's subtree cannot reach u or higher
+            // bridge if child subtree cant reach u or above
             if (result.low[v] > result.disc[u] && e >= 0 && e < result.edgeCount)
             {
                 result.isBridge[e] = true;
             }
 
-            // Non-root district u is a cut vertex when a child subtree cannot bypass u
+            // cut vertex if child cant bypass u
             if (parentVertex != -1 && result.low[v] >= result.disc[u])
             {
                 result.isCutVertex[u] = true;
@@ -788,12 +771,12 @@ void GraphAlgorithms::visitLowLink(Graph* graph, int u, int parentVertex, CutRes
         }
         else
         {
-            // Back street to an already numbered district lowers u's low-link value
+            // back-edge found, update low time
             result.low[u] = minOf(result.low[u], result.disc[v]);
         }
     }
 
-    // The starting district of a DFS tree is a cut vertex only if it has at least two DFS children
+    // root is a cut vertex if it has 2 or more children
     if (parentVertex == -1 && children >= 2)
     {
         result.isCutVertex[u] = true;
@@ -801,8 +784,7 @@ void GraphAlgorithms::visitLowLink(Graph* graph, int u, int parentVertex, CutRes
     result.addEvent(EVENT_FINISH, u);
 }
 
-// Runs low-link DFS across every connected component so disconnected graphs also work.
-// Assumes no parallel streets (same as Level 1.2 cycle code). Time complexity: O(V + E).
+// find all bridges and cut vertices in every component
 void GraphAlgorithms::findCutPoints(Graph* graph, CutResult& result) const
 {
     if (graph == nullptr || graph->getVertexCount() <= 0)
@@ -823,11 +805,7 @@ void GraphAlgorithms::findCutPoints(Graph* graph, CutResult& result) const
     }
 }
 
-// ===================== Edmonds-Karp Maximum Flow =====================
-
-// Edmonds-Karp maximum flow using BFS (shaped like task1.cpp) over an adjacency residual matrix.
-// Matrix version: each BFS scans the V x V residual matrix in O(V * V), instead of O(V * E^2) with adjacency lists.
-// Assumes no pair of opposite directed streets in the input network.
+// max flow using BFS to pick shortest augmenting paths
 int GraphAlgorithms::edmondsKarp(Graph* graph, int source, int sink, FlowResult& result) const
 {
     if (graph == nullptr || !graph->hasVertex(source) || !graph->hasVertex(sink) || source == sink)
@@ -839,7 +817,7 @@ int GraphAlgorithms::edmondsKarp(Graph* graph, int source, int sink, FlowResult&
     int E = graph->getEdgeCount();
     result.allocate(n);
 
-    // Build capacity and residual matrices from the graph's streets (reverse entries start at 0)
+    // fill capacity and residual matrices from edges
     int** capacity = new int*[n];
     int** residual = new int*[n];
     for (int i = 0; i < n; i++)
@@ -875,7 +853,7 @@ int GraphAlgorithms::edmondsKarp(Graph* graph, int source, int sink, FlowResult&
 
     while (true)
     {
-        // BFS from source over streets with positive residual capacity (task1.cpp queue shape)
+        // BFS for shortest path with remaining capacity
         for (int i = 0; i < n; i++)
         {
             visited[i] = false;
@@ -905,20 +883,19 @@ int GraphAlgorithms::edmondsKarp(Graph* graph, int source, int sink, FlowResult&
             }
         }
 
-        // Stop when no augmenting path reaches the sink
         if (!visited[sink])
         {
             break;
         }
 
-        // Find the smallest residual capacity (bottleneck) along the augmenting path
+        // find smallest remaining capacity along the path
         int bottleneck = INF;
         for (int v = sink; v != source; v = parent[v])
         {
             bottleneck = minOf(bottleneck, residual[parent[v]][v]);
         }
 
-        // Push flow along the path and update both forward and reverse residual entries
+        // push flow forward and add reverse capacity
         for (int v = sink; v != source; v = parent[v])
         {
             residual[parent[v]][v] = residual[parent[v]][v] - bottleneck;
@@ -928,7 +905,7 @@ int GraphAlgorithms::edmondsKarp(Graph* graph, int source, int sink, FlowResult&
         flowValue = flowValue + bottleneck;
     }
 
-    // Store final max flow, minimum cut source side (last BFS visited[]), and street flow values
+    // save final max flow, cut side, and flow per edge
     result.maxFlow = flowValue;
     for (int i = 0; i < n; i++)
     {

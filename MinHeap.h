@@ -1,5 +1,4 @@
 #pragma once
-
 using namespace std;
 
 class MinHeap
@@ -10,7 +9,7 @@ private:
     int count;
     int capacity;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearMemory();
     void copyFrom(const MinHeap& other);
     void grow();
@@ -20,12 +19,12 @@ private:
 public:
     MinHeap()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     MinHeap(const MinHeap& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 

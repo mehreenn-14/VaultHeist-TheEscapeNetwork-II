@@ -15,11 +15,11 @@
 #include "ResultView.h"
 using namespace std;
 
-// LevelScreen action codes (plain const int, no enums)
 const int LEVEL_ACTION_NONE = 0;
 const int LEVEL_ACTION_BACK = 1;
+const int LEVEL_ACTION_NEXT = 2;
 
-// Bottom control button indices
+// Bottom control buttons
 const int CTRL_RUN = 0;
 const int CTRL_STEP = 1;
 const int CTRL_RESTART = 2;
@@ -39,7 +39,6 @@ private:
     sf::Sprite bgSprite;
     bool bgLoaded;
 
-    // Bottom control buttons allocated dynamically (new[] / delete[])
     sf::RectangleShape* controlButtons;
     sf::Text* controlTexts;
     string* controlLabels;
@@ -47,13 +46,11 @@ private:
     int controlCount;
     int hoveredControl;
 
-    // Sub-views
     GraphRenderer graphRenderer;
     RepresentationViewer repViewer;
     QuestionBox questionBox;
     ResultView resultView;
 
-    // Borrowed pointers (owned by caller / LevelManager)
     LevelData* levelData;
     LevelData* levelDataTrap;
     Level1_1* logic;
@@ -132,7 +129,13 @@ private:
     bool completedThisSession;
     int bestStarsEarned;
 
-    void initEmpty();
+    // Instruction popup shown every time a level opens
+    bool showInstructions;
+    bool instructionBtnHovered;
+    sf::RectangleShape instructionOkButton;
+    sf::Text instructionOkText;
+
+    void initializeEmpty();
     void clearDynamicMemory();
     void allocateDynamicMemory();
     void copyFrom(const LevelScreen& other);
@@ -166,11 +169,12 @@ private:
     void drawStatePanel52(sf::RenderWindow& window) const;
     void drawBottomBar(sf::RenderWindow& window) const;
     void drawErrorOverlay(sf::RenderWindow& window) const;
+    void drawInstructionPopup(sf::RenderWindow& window) const;
 
 public:
     LevelScreen(float width, float height)
     {
-        initEmpty();
+        initializeEmpty();
         windowW = width;
         windowH = height;
         allocateDynamicMemory();
@@ -178,7 +182,7 @@ public:
 
     LevelScreen(const LevelScreen& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -202,4 +206,5 @@ public:
     void resetAction();
     bool isLevelCompleted() const;
     int getEarnedStars() const;
+    bool isFailureScreenShown() const;
 };

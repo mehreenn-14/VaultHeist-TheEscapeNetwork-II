@@ -1,7 +1,7 @@
 #include "Level5_1.h"
 using namespace std;
 
-void Level5_1::initEmpty()
+void Level5_1::initializeEmpty()
 {
     data = nullptr;
     scoreManager = nullptr;
@@ -144,6 +144,7 @@ void Level5_1::start()
     }
 }
 
+// step through recorded DFS discover/finish events
 bool Level5_1::step()
 {
     if (status != STATUS_PLAYING || phase != PHASE_NUMBER || cutResult == nullptr)
@@ -232,6 +233,7 @@ void Level5_1::toggleVertex(int v)
     lastSubmitWrong = false;
 }
 
+// check submitted bridges or cut vertices against Tarjan result
 int Level5_1::submit()
 {
     if (status != STATUS_PLAYING || cutResult == nullptr)

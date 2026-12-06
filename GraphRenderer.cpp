@@ -2,7 +2,7 @@
 #include <cmath>
 using namespace std;
 
-void GraphRenderer::initEmpty()
+void GraphRenderer::initializeEmpty()
 {
     graph = nullptr;
     font = nullptr;
@@ -96,6 +96,7 @@ void GraphRenderer::allocateForGraph()
     recomputePositions();
 }
 
+// map 0..1 node positions to pixels in graph panel
 void GraphRenderer::recomputePositions()
 {
     if (graph == nullptr || nodePositions == nullptr)
@@ -200,6 +201,7 @@ void GraphRenderer::centerText(sf::Text& text, float x, float y) const
     text.setPosition(x, y);
 }
 
+// draw street line connecting two nodes
 void GraphRenderer::drawEdgeLine(sf::RenderWindow& window, sf::Vector2f a, sf::Vector2f b, float thickness, sf::Color color) const
 {
     float dx = b.x - a.x;
@@ -215,6 +217,7 @@ void GraphRenderer::drawEdgeLine(sf::RenderWindow& window, sf::Vector2f a, sf::V
     window.draw(line);
 }
 
+// draw arrowhead on directed streets
 void GraphRenderer::drawArrowhead(sf::RenderWindow& window, sf::Vector2f from, sf::Vector2f to, float radius, sf::Color color) const
 {
     float dx = to.x - from.x;
@@ -403,6 +406,7 @@ int GraphRenderer::getHoveredEdge() const
     return hoveredEdge;
 }
 
+// check which node the mouse is pointing at
 int GraphRenderer::hitTest(sf::Vector2f point) const
 {
     if (nodePositions == nullptr)
@@ -424,6 +428,7 @@ int GraphRenderer::hitTest(sf::Vector2f point) const
     return -1;
 }
 
+// check which street the mouse is pointing at
 int GraphRenderer::hitTestEdge(sf::Vector2f point) const
 {
     if (graph == nullptr || nodePositions == nullptr)
@@ -476,6 +481,7 @@ int GraphRenderer::hitTestEdge(sf::Vector2f point) const
     return bestEdge;
 }
 
+// draw graph box, all edges, and all vertex nodes
 void GraphRenderer::draw(sf::RenderWindow& window) const
 {
     // Translucent dark city-map canvas panel so act background reads through

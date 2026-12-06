@@ -1,7 +1,7 @@
 #include "MinHeap.h"
 using namespace std;
 
-void MinHeap::initEmpty()
+void MinHeap::initializeEmpty()
 {
     heapKey = nullptr;
     heapVertex = nullptr;
@@ -56,6 +56,7 @@ MinHeap::~MinHeap()
     clearMemory();
 }
 
+// double array size when heap is full
 void MinHeap::grow()
 {
     int newCap = (capacity > 0) ? capacity * 2 : 4;
@@ -89,6 +90,7 @@ void MinHeap::swapEntries(int a, int b)
 }
 
 // Min-heap version of heapify from Heap_Sort slides 29-30 (0-indexed: left = 2*i+1, right = 2*i+2)
+// push node down to fix min-heap order
 void MinHeap::heapify(int n, int i)
 {
     // Slide 29: assume current node i holds the smallest key
@@ -117,6 +119,7 @@ void MinHeap::heapify(int n, int i)
 }
 
 // Insert idea from Heap_Sort slides ("Inserting elements in Heap"): append and sift up
+// add at end and bubble up
 void MinHeap::push(int newVertex, int newKey)
 {
     if (count >= capacity)
@@ -147,6 +150,7 @@ void MinHeap::push(int newVertex, int newKey)
 }
 
 // Extract-min from Heap_Sort slides 29-30: take root, move last to root, reduce n, heapify(0)
+// remove smallest root and fix heap
 bool MinHeap::popMin(int& outVertex, int& outKey)
 {
     if (count <= 0)

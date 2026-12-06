@@ -2,7 +2,7 @@
 #include "Validator.h"
 using namespace std;
 
-void Level5_2::initEmpty()
+void Level5_2::initializeEmpty()
 {
     data = nullptr;
     scoreManager = nullptr;
@@ -156,7 +156,7 @@ void Level5_2::appendAugLog(string entry)
 }
 
 // BFS over current residual matrix (same queue shape as task1.cpp).
-// Returns the fewest streets from source to sink, or -1 if sink is unreachable.
+// BFS on residual graph for shortest augmenting path
 int Level5_2::findShortestPath(int* outPath, int& outLen) const
 {
     outLen = 0;
@@ -225,6 +225,7 @@ int Level5_2::findShortestPath(int* outPath, int& outLen) const
     return streets;
 }
 
+// push bottleneck flow along path and update residual graph
 void Level5_2::applyAugment(const int* path, int len)
 {
     if (path == nullptr || len < 2 || residual == nullptr)
@@ -429,6 +430,7 @@ int Level5_2::clickDistrict(int v)
     return ANSWER_WRONG;
 }
 
+// check if player path is a shortest augmenting path and push its flow
 int Level5_2::pushFlow()
 {
     if (status != STATUS_PLAYING || stage != STAGE_PATH || playerPath == nullptr)
@@ -489,6 +491,7 @@ void Level5_2::toggleSide(int v)
     side[v] = !side[v];
 }
 
+// check if selected S-side cut capacity equals max flow
 int Level5_2::submitCut()
 {
     if (status != STATUS_PLAYING || stage != STAGE_CUT || data == nullptr || data->getGraph() == nullptr || side == nullptr)

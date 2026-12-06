@@ -6,7 +6,6 @@
 #include "level1_1.h"
 using namespace std;
 
-// Feedback state codes (plain const int, no enums)
 const int FEEDBACK_NONE = 0;
 const int FEEDBACK_CORRECT = 1;
 const int FEEDBACK_WRONG = 2;
@@ -33,7 +32,6 @@ private:
     int totalQuestions;
     string questionText;
 
-    // Answer buttons dynamically allocated with new[] per question and deleted on change
     sf::RectangleShape* answerButtons;
     sf::Text* answerTexts;
     string* answerLabels;
@@ -48,7 +46,7 @@ private:
     int feedbackState;
     string feedbackMessage;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearAnswerButtons();
     void copyFrom(const QuestionBox& other);
     void layoutButtons();
@@ -58,12 +56,12 @@ private:
 public:
     QuestionBox()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     QuestionBox(const QuestionBox& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 

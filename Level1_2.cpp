@@ -3,7 +3,7 @@
 #include "Validator.h"
 using namespace std;
 
-void Level1_2::initEmpty()
+void Level1_2::initializeEmpty()
 {
     data = nullptr;
     scoreManager = nullptr;
@@ -407,7 +407,7 @@ void Level1_2::start()
     }
 
     GraphAlgorithms algos;
-    totalComponents = algos.findComponents(graph, refComponentId);
+    totalComponents = algos.findConnectedComponents(graph, refComponentId);
     foundComponents = 0;
     if (totalComponents > 0)
     {
@@ -475,6 +475,7 @@ int Level1_2::getExpectedNext()
     return -1;
 }
 
+// check next BFS/DFS click against queue/stack and advance phase when done
 int Level1_2::pickVertex(int v)
 {
     if (status != STATUS_PLAYING || data == nullptr || data->getGraph() == nullptr)
@@ -579,6 +580,7 @@ int Level1_2::pickVertex(int v)
     return ANSWER_WRONG;
 }
 
+// check if selected vertices match one unfound connected component
 int Level1_2::submitComponent()
 {
     if (status != STATUS_PLAYING || phase != PHASE_COMPONENTS || data == nullptr || data->getGraph() == nullptr)
@@ -642,6 +644,7 @@ int Level1_2::submitComponent()
     return ANSWER_WRONG;
 }
 
+// check YES/NO cycle answer and move to picking a cycle edge if needed
 int Level1_2::answerCycleQuestion(bool playerSaysYes)
 {
     if (status != STATUS_PLAYING || phase != PHASE_CYCLE || cycleStage != 0 || data == nullptr || data->getGraph() == nullptr)

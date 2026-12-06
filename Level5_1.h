@@ -7,7 +7,7 @@
 #include "level1_1.h"
 using namespace std;
 
-// Level 5.1 phase codes (plain const int, no enums)
+// phase codes
 const int PHASE_NUMBER = 0;
 const int PHASE_BRIDGES = 1;
 const int PHASE_CUTS = 2;
@@ -31,26 +31,26 @@ private:
     bool lastSubmitWrong;
     string lastMessage;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearArrays();
     void copyFrom(const Level5_1& other);
 
 public:
     Level5_1()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     Level5_1(LevelData* newData, ScoreManager* newScoreManager)
     {
-        initEmpty();
+        initializeEmpty();
         data = newData;
         scoreManager = newScoreManager;
     }
 
     Level5_1(const Level5_1& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 
@@ -68,7 +68,6 @@ public:
     int submit();
     int getStars() const;
 
-    // Readers for GUI and tests
     LevelData* getData() const;
     int getPhase() const;
     int getStatus() const;

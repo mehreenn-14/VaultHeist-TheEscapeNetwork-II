@@ -69,7 +69,7 @@ private:
     int* adjCapacity;
     int vCount, eCount, eCapacity;
 
-    void initEmpty();
+    void initializeEmpty();
     void allocateStorage(int V, int E);
     void clearMemory();
     void copyFrom(const Graph& other);
@@ -77,18 +77,18 @@ private:
 public:
     Graph()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     Graph(int V, int E)
     {
-        initEmpty();
+        initializeEmpty();
         allocateStorage(V, E);
     }
 
     Graph(const Graph& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 

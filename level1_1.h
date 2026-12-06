@@ -5,12 +5,12 @@
 #include "ScoreManager.h"
 using namespace std;
 
-// Level status codes (plain const int, no enums)
+// status codes
 const int STATUS_PLAYING = 0;
 const int STATUS_WON = 1;
 const int STATUS_LOST = 2;
 
-// Submit result codes
+// result codes
 const int ANSWER_WRONG = 0;
 const int ANSWER_CORRECT = 1;
 
@@ -30,26 +30,26 @@ private:
     int selectionCapacity;
     int questionCapacity;
 
-    void initEmpty();
+    void initializeEmpty();
     void clearArrays();
     void copyFrom(const Level1_1& other);
 
 public:
     Level1_1()
     {
-        initEmpty();
+        initializeEmpty();
     }
 
     Level1_1(LevelData* newData, ScoreManager* newScoreManager)
     {
-        initEmpty();
+        initializeEmpty();
         data = newData;
         scoreManager = newScoreManager;
     }
 
     Level1_1(const Level1_1& other)
     {
-        initEmpty();
+        initializeEmpty();
         copyFrom(other);
     }
 

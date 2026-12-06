@@ -3,7 +3,7 @@
 #include <iostream>
 using namespace std;
 
-void LevelScreen::initEmpty()
+void LevelScreen::initializeEmpty()
 {
     windowW = 1280.0f;
     windowH = 720.0f;
@@ -68,6 +68,8 @@ void LevelScreen::initEmpty()
     resultPopulated = false;
     completedThisSession = false;
     bestStarsEarned = 0;
+    showInstructions = false;
+    instructionBtnHovered = false;
 }
 
 void LevelScreen::clearDynamicMemory()
@@ -187,6 +189,8 @@ void LevelScreen::copyFrom(const LevelScreen& other)
     resultPopulated = other.resultPopulated;
     completedThisSession = other.completedThisSession;
     bestStarsEarned = other.bestStarsEarned;
+    showInstructions = other.showInstructions;
+    instructionBtnHovered = other.instructionBtnHovered;
 
     allocateDynamicMemory();
     currentBgIndex = other.currentBgIndex;
@@ -238,6 +242,7 @@ void LevelScreen::centerText(sf::Text& text, float x, float y) const
     text.setPosition(x, y);
 }
 
+// shrink text if needed so it fits inside its box
 void LevelScreen::drawFittedText(sf::RenderWindow& window, string text, float cx, float cy, float maxW, unsigned int baseSize, sf::Color color) const
 {
     sf::Text t;
@@ -258,6 +263,7 @@ void LevelScreen::drawFittedText(sf::RenderWindow& window, string text, float cx
     window.draw(t);
 }
 
+// wrap long text across multiple lines inside a panel
 void LevelScreen::drawWrappedText(sf::RenderWindow& window, string text, float x, float y, float maxW, unsigned int charSize, sf::Color color, float& outBottomY) const
 {
     float lineStep = (float)charSize * 1.24f;
@@ -320,6 +326,7 @@ void LevelScreen::drawWrappedText(sf::RenderWindow& window, string text, float x
     outBottomY = curY;
 }
 
+// switch level background image to match the act
 void LevelScreen::selectBackgroundForAct(int act)
 {
     int idx = act - 1;
@@ -361,6 +368,7 @@ void LevelScreen::fitBackground()
         (windowH - (float)size.y * scale) / 2.0f);
 }
 
+// set positions for HUD bars, graph, side panel, and briefing popup
 void LevelScreen::setupLayout()
 {
     float marginX = windowW * 0.018f;
@@ -543,6 +551,33 @@ void LevelScreen::setupLayout()
 
     resultView.setWindowSize(windowW, windowH);
 
+    // Layout instruction popup START MISSION button
+    float popW = windowW * 0.72f;
+    if (popW < 680.0f) popW = 680.0f;
+    if (popW > 1060.0f) popW = 1060.0f;
+    if (popW > windowW - 40.0f) popW = windowW - 40.0f;
+
+    float popH = windowH * 0.78f;
+    if (popH < 440.0f) popH = 440.0f;
+    if (popH > 650.0f) popH = 650.0f;
+    if (popH > windowH - 36.0f) popH = windowH - 36.0f;
+
+    float popX = (windowW - popW) / 2.0f;
+    float popY = (windowH - popH) / 2.0f;
+
+    float okW = 230.0f;
+    float okH = 42.0f;
+    float okX = popX + (popW - okW) / 2.0f;
+    float okY = popY + popH - okH - 34.0f;
+
+    instructionOkButton.setSize(sf::Vector2f(okW, okH));
+    instructionOkButton.setPosition(okX, okY);
+    instructionOkText.setFont(font);
+    instructionOkText.setString("START MISSION");
+    instructionOkText.setCharacterSize(21);
+    instructionOkText.setLetterSpacing(2.5f);
+    centerText(instructionOkText, okX + okW / 2.0f, okY + okH / 2.0f);
+
     // Layout bottom-right control buttons: RUN (N/A), STEP (N/A), RESTART, BACK
     if (controlButtons != nullptr && controlTexts != nullptr)
     {
@@ -668,6 +703,8 @@ void LevelScreen::startLevel(LevelData* newData, Level1_1* newLogic)
             logic->getCurrentQuestion(), levelData->getGraph());
     }
 
+    showInstructions = true;
+    instructionBtnHovered = false;
     syncVisuals();
 }
 
@@ -722,6 +759,8 @@ void LevelScreen::startLevel(LevelData* newData, Level1_2* newLogic)
 
     setupLayout();
     updateControlButtons12();
+    showInstructions = true;
+    instructionBtnHovered = false;
     syncVisuals();
 }
 
@@ -768,6 +807,8 @@ void LevelScreen::startLevel(LevelData* newData, Level2_1* newLogic)
 
     setupLayout();
     updateControlButtons21();
+    showInstructions = true;
+    instructionBtnHovered = false;
     syncVisuals();
 }
 
@@ -820,6 +861,8 @@ void LevelScreen::startLevel(LevelData* newDataRoundA, LevelData* newDataRoundB,
 
     setupLayout();
     updateControlButtons22();
+    showInstructions = true;
+    instructionBtnHovered = false;
     syncVisuals();
 }
 
@@ -870,9 +913,12 @@ void LevelScreen::startLevel(LevelData* newData, Level5_1* newLogic)
 
     setupLayout();
     updateControlButtons51();
+    showInstructions = true;
+    instructionBtnHovered = false;
     syncVisuals();
 }
 
+// update RUN/STEP button labels and enabled state for level 5.1
 void LevelScreen::updateControlButtons51()
 {
     if (logic51 == nullptr || controlLabels == nullptr || controlEnabled == nullptr ||
@@ -943,9 +989,12 @@ void LevelScreen::startLevel(LevelData* newData, Level5_2* newLogic)
 
     setupLayout();
     updateControlButtons52();
+    showInstructions = true;
+    instructionBtnHovered = false;
     syncVisuals();
 }
 
+// update RUN/STEP button labels and enabled state for level 5.2
 void LevelScreen::updateControlButtons52()
 {
     if (logic52 == nullptr || controlLabels == nullptr || controlEnabled == nullptr ||
@@ -970,6 +1019,7 @@ void LevelScreen::updateControlButtons52()
     }
 }
 
+// update RUN/STEP button labels and enabled state for level 2.1
 void LevelScreen::updateControlButtons21()
 {
     if (logic21 == nullptr || controlLabels == nullptr || controlEnabled == nullptr ||
@@ -994,6 +1044,7 @@ void LevelScreen::updateControlButtons21()
     }
 }
 
+// update RUN/STEP button labels and enabled state for level 2.2
 void LevelScreen::updateControlButtons22()
 {
     if (logic22 == nullptr || controlLabels == nullptr || controlEnabled == nullptr ||
@@ -1018,6 +1069,7 @@ void LevelScreen::updateControlButtons22()
     }
 }
 
+// update RUN/STEP button labels and enabled state for level 1.2
 void LevelScreen::updateControlButtons12()
 {
     if (logic12 == nullptr || controlLabels == nullptr || controlEnabled == nullptr ||
@@ -1059,8 +1111,11 @@ void LevelScreen::showError(string newErrorMessage)
     lastRenderedGraph22 = nullptr;
     completedThisSession = false;
     bestStarsEarned = 0;
+    showInstructions = false;
+    instructionBtnHovered = false;
 }
 
+// update graph node/edge colors and labels from level state
 void LevelScreen::syncVisuals()
 {
     if (currentLevelKind == LEVEL_TRAVERSAL)
@@ -1681,6 +1736,32 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
         return;
     }
 
+    // If showing the level instruction popup, consume input until dismissed
+    if (showInstructions)
+    {
+        if (event.type == sf::Event::KeyPressed &&
+            (event.key.code == sf::Keyboard::Return || event.key.code == sf::Keyboard::Space))
+        {
+            showInstructions = false;
+            instructionBtnHovered = false;
+        }
+        else if (event.type == sf::Event::MouseMoved)
+        {
+            sf::Vector2f mouse = window.mapPixelToCoords(sf::Vector2i(event.mouseMove.x, event.mouseMove.y));
+            instructionBtnHovered = instructionOkButton.getGlobalBounds().contains(mouse);
+        }
+        else if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left)
+        {
+            sf::Vector2f mouse = window.mapPixelToCoords(sf::Vector2i(event.mouseButton.x, event.mouseButton.y));
+            if (instructionOkButton.getGlobalBounds().contains(mouse))
+            {
+                showInstructions = false;
+                instructionBtnHovered = false;
+            }
+        }
+        return;
+    }
+
     if (currentLevelKind == LEVEL_MAXFLOW)
     {
         if (logic52 == nullptr || levelData == nullptr)
@@ -1698,6 +1779,10 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
             else if (resAction == RESULT_BACK)
             {
                 action = LEVEL_ACTION_BACK;
+            }
+            else if (resAction == RESULT_NEXT)
+            {
+                action = LEVEL_ACTION_NEXT;
             }
             return;
         }
@@ -1833,6 +1918,10 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
             {
                 action = LEVEL_ACTION_BACK;
             }
+            else if (resAction == RESULT_NEXT)
+            {
+                action = LEVEL_ACTION_NEXT;
+            }
             return;
         }
 
@@ -1967,6 +2056,10 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
             {
                 action = LEVEL_ACTION_BACK;
             }
+            else if (resAction == RESULT_NEXT)
+            {
+                action = LEVEL_ACTION_NEXT;
+            }
             return;
         }
 
@@ -2057,6 +2150,10 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
             else if (resAction == RESULT_BACK)
             {
                 action = LEVEL_ACTION_BACK;
+            }
+            else if (resAction == RESULT_NEXT)
+            {
+                action = LEVEL_ACTION_NEXT;
             }
             return;
         }
@@ -2175,6 +2272,10 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
             else if (resAction == RESULT_BACK)
             {
                 action = LEVEL_ACTION_BACK;
+            }
+            else if (resAction == RESULT_NEXT)
+            {
+                action = LEVEL_ACTION_NEXT;
             }
             return;
         }
@@ -2414,6 +2515,10 @@ void LevelScreen::handleEvent(const sf::Event& event, const sf::RenderWindow& wi
         {
             action = LEVEL_ACTION_BACK;
         }
+        else if (resAction == RESULT_NEXT)
+        {
+            action = LEVEL_ACTION_NEXT;
+        }
         return;
     }
 
@@ -2514,6 +2619,7 @@ void LevelScreen::update()
         if (logic52->getStatus() != STATUS_PLAYING && !resultPopulated)
         {
             resultView.populate(logic52);
+            resultView.setNextLevelAvailable(false);
             resultPopulated = true;
             if (logic52->getStatus() == STATUS_WON)
             {
@@ -2537,6 +2643,7 @@ void LevelScreen::update()
         if (logic51->getStatus() != STATUS_PLAYING && !resultPopulated)
         {
             resultView.populate(logic51);
+            resultView.setNextLevelAvailable(logic51->getStatus() == STATUS_WON && logic51->getStars() >= 1);
             resultPopulated = true;
             if (logic51->getStatus() == STATUS_WON)
             {
@@ -2560,6 +2667,7 @@ void LevelScreen::update()
         if (logic21->getStatus() != STATUS_PLAYING && !resultPopulated)
         {
             resultView.populate(logic21);
+            resultView.setNextLevelAvailable(logic21->getStatus() == STATUS_WON && logic21->getStars() >= 1);
             resultPopulated = true;
             if (logic21->getStatus() == STATUS_WON)
             {
@@ -2583,6 +2691,7 @@ void LevelScreen::update()
         if (logic22->getStatus() != STATUS_PLAYING && !resultPopulated)
         {
             resultView.populate(logic22);
+            resultView.setNextLevelAvailable(logic22->getStatus() == STATUS_WON && logic22->getStars() >= 1);
             resultPopulated = true;
             if (logic22->getStatus() == STATUS_WON)
             {
@@ -2606,6 +2715,7 @@ void LevelScreen::update()
         if (logic12->getStatus() != STATUS_PLAYING && !resultPopulated)
         {
             resultView.populate(logic12);
+            resultView.setNextLevelAvailable(logic12->getStatus() == STATUS_WON && logic12->getStars() >= 1);
             resultPopulated = true;
             if (logic12->getStatus() == STATUS_WON)
             {
@@ -2628,6 +2738,7 @@ void LevelScreen::update()
     if (logic->getStatus() != STATUS_PLAYING && !resultPopulated)
     {
         resultView.populate(logic);
+        resultView.setNextLevelAvailable(logic->getStatus() == STATUS_WON && logic->getStars() >= 1);
         resultPopulated = true;
         if (logic->getStatus() == STATUS_WON)
         {
@@ -2641,6 +2752,7 @@ void LevelScreen::update()
     }
 }
 
+// draw top HUD bar with title, objective, and progress
 void LevelScreen::drawTopBar(sf::RenderWindow& window) const
 {
     sf::RectangleShape bar(sf::Vector2f(topBarW, topBarH));
@@ -2761,6 +2873,7 @@ void LevelScreen::drawTopBar(sf::RenderWindow& window) const
     }
 }
 
+// draw phase banner strip for level 2.1
 void LevelScreen::drawPhaseBanner21(sf::RenderWindow& window) const
 {
     if (logic21 == nullptr)
@@ -2803,6 +2916,7 @@ void LevelScreen::drawPhaseBanner21(sf::RenderWindow& window) const
     window.draw(txt);
 }
 
+// draw phase banner strip for level 2.2
 void LevelScreen::drawPhaseBanner22(sf::RenderWindow& window) const
 {
     if (logic22 == nullptr)
@@ -2850,6 +2964,7 @@ void LevelScreen::drawPhaseBanner22(sf::RenderWindow& window) const
     window.draw(txt);
 }
 
+// draw phase banner strip for level 1.2
 void LevelScreen::drawPhaseBanner12(sf::RenderWindow& window) const
 {
     if (logic12 == nullptr || levelData == nullptr || levelData->getGraph() == nullptr)
@@ -2922,6 +3037,7 @@ void LevelScreen::drawPhaseBanner12(sf::RenderWindow& window) const
     window.draw(txt);
 }
 
+// draw right-side state panel, buttons, and feedback for level 1.2
 void LevelScreen::drawStatePanel12(sf::RenderWindow& window) const
 {
     sf::RectangleShape panel(sf::Vector2f(statePanelW, statePanelH));
@@ -3278,6 +3394,7 @@ void LevelScreen::drawStatePanel12(sf::RenderWindow& window) const
     }
 }
 
+// draw right-side state panel and distance table for level 2.1
 void LevelScreen::drawStatePanel21(sf::RenderWindow& window) const
 {
     sf::RectangleShape panel(sf::Vector2f(rightFullW, rightFullH));
@@ -3459,6 +3576,7 @@ void LevelScreen::drawStatePanel21(sf::RenderWindow& window) const
         innerW - 20.0f, 16, sf::Color(248, 244, 238), dummyY);
 }
 
+// draw right-side state panel, relax/skip buttons, and table for level 2.2
 void LevelScreen::drawStatePanel22(sf::RenderWindow& window) const
 {
     sf::RectangleShape panel(sf::Vector2f(rightFullW, rightFullH));
@@ -3672,6 +3790,7 @@ void LevelScreen::drawStatePanel22(sf::RenderWindow& window) const
         innerW - 20.0f, 16, sf::Color(248, 244, 238), dummyY);
 }
 
+// draw phase banner strip for level 5.1
 void LevelScreen::drawPhaseBanner51(sf::RenderWindow& window) const
 {
     if (logic51 == nullptr)
@@ -3725,6 +3844,7 @@ void LevelScreen::drawPhaseBanner51(sf::RenderWindow& window) const
     window.draw(txt);
 }
 
+// draw right-side state panel and disc/low table for level 5.1
 void LevelScreen::drawStatePanel51(sf::RenderWindow& window) const
 {
     sf::RectangleShape panel(sf::Vector2f(rightFullW, rightFullH));
@@ -3928,6 +4048,7 @@ void LevelScreen::drawStatePanel51(sf::RenderWindow& window) const
         innerW - 20.0f, 15, sf::Color(248, 244, 238), dummyY2);
 }
 
+// draw phase banner strip for level 5.2
 void LevelScreen::drawPhaseBanner52(sf::RenderWindow& window) const
 {
     if (logic52 == nullptr)
@@ -3970,6 +4091,7 @@ void LevelScreen::drawPhaseBanner52(sf::RenderWindow& window) const
     window.draw(txt);
 }
 
+// draw right-side state panel, path controls, and cut controls for level 5.2
 void LevelScreen::drawStatePanel52(sf::RenderWindow& window) const
 {
     sf::RectangleShape panel(sf::Vector2f(rightFullW, rightFullH));
@@ -4228,6 +4350,7 @@ void LevelScreen::drawStatePanel52(sf::RenderWindow& window) const
         innerW - 20.0f, 15, sf::Color(248, 244, 238), dummyY3);
 }
 
+// draw bottom bar with heat meter and control buttons
 void LevelScreen::drawBottomBar(sf::RenderWindow& window) const
 {
     sf::RectangleShape bar(sf::Vector2f(botBarW, botBarH));
@@ -4372,6 +4495,7 @@ void LevelScreen::drawBottomBar(sf::RenderWindow& window) const
     }
 }
 
+// draw error box when a level fails to load
 void LevelScreen::drawErrorOverlay(sf::RenderWindow& window) const
 {
     float boxW = windowW * 0.62f;
@@ -4414,6 +4538,217 @@ void LevelScreen::drawErrorOverlay(sf::RenderWindow& window) const
     window.draw(hint);
 }
 
+// draw mission briefing popup shown when level opens
+void LevelScreen::drawInstructionPopup(sf::RenderWindow& window) const
+{
+    // Dimmed backdrop over the level
+    sf::RectangleShape backdrop(sf::Vector2f(windowW, windowH));
+    backdrop.setPosition(0.0f, 0.0f);
+    backdrop.setFillColor(sf::Color(5, 3, 5, 195));
+    window.draw(backdrop);
+
+    float popW = windowW * 0.72f;
+    if (popW < 680.0f) popW = 680.0f;
+    if (popW > 1060.0f) popW = 1060.0f;
+    if (popW > windowW - 40.0f) popW = windowW - 40.0f;
+
+    float popH = windowH * 0.78f;
+    if (popH < 440.0f) popH = 440.0f;
+    if (popH > 650.0f) popH = 650.0f;
+    if (popH > windowH - 36.0f) popH = windowH - 36.0f;
+
+    float popX = (windowW - popW) / 2.0f;
+    float popY = (windowH - popH) / 2.0f;
+    float padX = 32.0f;
+    float innerW = popW - 2.0f * padX;
+
+    sf::RectangleShape card(sf::Vector2f(popW, popH));
+    card.setPosition(popX, popY);
+    card.setFillColor(sf::Color(14, 8, 10, 246));
+    card.setOutlineThickness(2.4f);
+    card.setOutlineColor(sf::Color(226, 30, 24));
+    window.draw(card);
+
+    // Top accent bar inside modal
+    sf::RectangleShape topAccent(sf::Vector2f(popW, 5.0f));
+    topAccent.setPosition(popX, popY);
+    topAccent.setFillColor(sf::Color(226, 30, 24));
+    window.draw(topAccent);
+
+    string lvlId = (levelData != nullptr) ? levelData->getId() : "";
+    string lvlTitle = (levelData != nullptr) ? levelData->getTitle() : "";
+    string headerStr = "MISSION BRIEFING";
+    if (lvlId != "" || lvlTitle != "")
+    {
+        headerStr = "MISSION BRIEFING  |  LEVEL " + lvlId + " : " + lvlTitle;
+    }
+
+    string algoTitle = "GRAPH REPRESENTATIONS (ADJACENCY LIST, MATRIX & EDGE LIST)";
+    string algoBody =
+        "Graphs model the city as districts (vertices) connected by streets (edges). "
+        "A vertex's degree counts its incident streets. An adjacency list stores each vertex's neighbours compactly, "
+        "an adjacency matrix checks if a street (u, v) exists in O(1) time, and an edge list stores every street as a pair.";
+    string howToPlayBody =
+        "Inspect the city graph on the left and switch between the Adjacency List, Adjacency Matrix, and Edge List tabs on the top right. "
+        "Answer each question in the bottom-right panel by typing a value, clicking vertices on the map, or choosing an option, then submit. "
+        "Solve with 0 mistakes for 3 stars.";
+
+    if (currentLevelKind == LEVEL_TRAVERSAL)
+    {
+        algoTitle = "BFS, DFS, CONNECTED COMPONENTS & CYCLE DETECTION";
+        algoBody =
+            "Breadth-First Search (BFS) uses a Queue (FIFO) to explore districts level by level from the start. "
+            "Depth-First Search (DFS) uses a Stack (LIFO) to dive as deep as possible along one branch before backtracking. "
+            "Graph traversal also identifies disconnected components and detects cycles (closed loops of streets).";
+        howToPlayBody =
+            "Complete 4 phases: (1) click districts in exact BFS order, (2) click districts in exact DFS order, "
+            "(3) select all districts in each connected component and press SUBMIT, and (4) answer YES/NO for a cycle and click a cycle edge. "
+            "STEP gives free single-step guidance; RUN auto-completes the traversal (caps rating at 1 star).";
+    }
+    else if (currentLevelKind == LEVEL_DIJKSTRA)
+    {
+        algoTitle = "DIJKSTRA'S SHORTEST PATH ALGORITHM";
+        algoBody =
+            "Dijkstra's algorithm finds shortest paths when all street weights are non-negative. "
+            "Starting with distance 0 at Vault District, it repeatedly settles the unsettled district with the smallest tentative distance "
+            "and relaxes its outgoing streets: if dist[u] + weight < dist[v], update dist[v].";
+        howToPlayBody =
+            "Phase 1 (Dijkstra): click the unsettled district with the lowest tentative distance to settle it and relax its outgoing streets. "
+            "Phase 2 (Drive Route): click adjacent districts one by one from Vault District to Airfield along the cheapest route. "
+            "STEP advances one step free; RUN solves Phase 1 automatically (caps rating at 1 star).";
+    }
+    else if (currentLevelKind == LEVEL_BELLMAN)
+    {
+        algoTitle = "BELLMAN-FORD ALGORITHM & NEGATIVE CYCLES";
+        algoBody =
+            "Bellman-Ford computes shortest paths even with negative edge weights (toll rebates). "
+            "It runs V - 1 full passes over all directed streets, relaxing each edge (u -> v, w) whenever u is reachable and dist[u] + w < dist[v]. "
+            "A final V-th pass checks if any street can still relax - if so, a reachable negative cycle exists.";
+        howToPlayBody =
+            "Play 2 rounds (Round A has no negative cycle; Round B hides a negative cycle trap). "
+            "For each highlighted street, click RELAX if dist[u] + w improves dist[v], or SKIP otherwise. "
+            "After the passes, answer YES or NO for a negative cycle. STEP is free; RUN finishes passes (caps rating at 1 star).";
+    }
+    else if (currentLevelKind == LEVEL_CUTPOINTS)
+    {
+        algoTitle = "TARJAN'S DFS DISCOVERY & LOW-LINK (BRIDGES & CUT VERTICES)";
+        algoBody =
+            "One DFS assigns each district a discovery time (disc) and a low-link value (low): the earliest discovery time reachable from its subtree via back-edges. "
+            "A tree edge (u, v) is a bridge if low[v] > disc[u]. "
+            "A district u is a weak point (cut vertex) if it is the root with 2+ DFS children, or a non-root with a child v where low[v] >= disc[u].";
+        howToPlayBody =
+            "Phase 1: use STEP or RUN (both free here) to replay DFS discovery and low-link numbering. "
+            "Phase 2: click every bridge street on the map and press SUBMIT. "
+            "Phase 3: click every weak-point district (cut vertex) and press SUBMIT. Stay within your heat budget for up to 3 stars.";
+    }
+    else if (currentLevelKind == LEVEL_MAXFLOW)
+    {
+        algoTitle = "EDMONDS-KARP MAX FLOW & MIN-CUT THEOREM";
+        algoBody =
+            "Edmonds-Karp finds the maximum escape flow from Vault District (source) to Airfield (sink) by repeatedly finding a shortest augmenting path "
+            "(fewest streets via BFS) in the residual graph - including reverse edges to reroute flow - and pushing its bottleneck capacity. "
+            "When no augmenting path remains, maximum flow equals the minimum cut capacity separating source from sink.";
+        howToPlayBody =
+            "Stage 1: click districts from Vault District to Airfield to trace a shortest augmenting path with residual capacity > 0, then click PUSH FLOW (or CLEAR PATH). "
+            "Stage 2: once max flow is reached, click districts to build source side S (Vault stays in S, Airfield outside S) and press SUBMIT. "
+            "STEP is free; RUN finishes Stage 1 automatically (caps rating at 1 star).";
+    }
+
+    unsigned int hdrSize = (unsigned int)(popH * 0.062f);
+    if (hdrSize < 22) hdrSize = 22;
+    if (hdrSize > 34) hdrSize = 34;
+
+    unsigned int subSize = (unsigned int)(popH * 0.036f);
+    if (subSize < 15) subSize = 15;
+    if (subSize > 22) subSize = 22;
+
+    unsigned int secSize = (unsigned int)(popH * 0.038f);
+    if (secSize < 16) secSize = 16;
+    if (secSize > 22) secSize = 22;
+
+    unsigned int bodySize = (unsigned int)(popH * 0.035f);
+    if (bodySize < 15) bodySize = 15;
+    if (bodySize > 20) bodySize = 20;
+
+    float curY = popY + 34.0f;
+    drawFittedText(window, headerStr, popX + popW / 2.0f, curY, innerW, hdrSize, sf::Color(248, 242, 236));
+    curY += (float)hdrSize * 0.92f;
+
+    drawFittedText(window, algoTitle, popX + popW / 2.0f, curY, innerW, subSize, sf::Color(255, 212, 72));
+    curY += (float)subSize * 0.95f;
+
+    sf::RectangleShape div1(sf::Vector2f(innerW, 1.5f));
+    div1.setPosition(popX + padX, curY);
+    div1.setFillColor(sf::Color(226, 30, 24, 150));
+    window.draw(div1);
+    curY += 16.0f;
+
+    // Section 1: Algorithm & How It Works
+    sf::Text sec1;
+    sec1.setFont(font);
+    sec1.setString("ALGORITHM & HOW IT WORKS");
+    sec1.setCharacterSize(secSize);
+    sec1.setLetterSpacing(2.2f);
+    sec1.setFillColor(sf::Color(255, 212, 72));
+    sec1.setPosition(popX + padX, curY);
+    window.draw(sec1);
+    curY += (float)secSize * 1.35f;
+
+    float afterBody1Y = curY;
+    drawWrappedText(window, algoBody, popX + padX, curY, innerW, bodySize, sf::Color(238, 232, 226), afterBody1Y);
+    curY = afterBody1Y + 14.0f;
+
+    sf::RectangleShape div2(sf::Vector2f(innerW, 1.0f));
+    div2.setPosition(popX + padX, curY);
+    div2.setFillColor(sf::Color(120, 45, 50, 140));
+    window.draw(div2);
+    curY += 14.0f;
+
+    // Section 2: How to Play
+    sf::Text sec2;
+    sec2.setFont(font);
+    sec2.setString("HOW TO PLAY THIS LEVEL");
+    sec2.setCharacterSize(secSize);
+    sec2.setLetterSpacing(2.2f);
+    sec2.setFillColor(sf::Color(92, 235, 132));
+    sec2.setPosition(popX + padX, curY);
+    window.draw(sec2);
+    curY += (float)secSize * 1.35f;
+
+    float afterBody2Y = curY;
+    drawWrappedText(window, howToPlayBody, popX + padX, curY, innerW, bodySize, sf::Color(238, 232, 226), afterBody2Y);
+
+    // START MISSION button
+    sf::RectangleShape okBtn = instructionOkButton;
+    sf::Text okTxt = instructionOkText;
+    if (instructionBtnHovered)
+    {
+        okBtn.setFillColor(sf::Color(200, 22, 24, 245));
+        okBtn.setOutlineThickness(2.2f);
+        okBtn.setOutlineColor(sf::Color(255, 212, 72));
+        okTxt.setFillColor(sf::Color(255, 250, 244));
+    }
+    else
+    {
+        okBtn.setFillColor(sf::Color(128, 12, 16, 238));
+        okBtn.setOutlineThickness(1.8f);
+        okBtn.setOutlineColor(sf::Color(226, 30, 24));
+        okTxt.setFillColor(sf::Color(248, 242, 236));
+    }
+    window.draw(okBtn);
+    window.draw(okTxt);
+
+    sf::Text keyHint;
+    keyHint.setFont(font);
+    keyHint.setString("CLICK START MISSION OR PRESS ENTER / SPACE TO BEGIN");
+    keyHint.setCharacterSize(14);
+    keyHint.setLetterSpacing(2.0f);
+    keyHint.setFillColor(sf::Color(195, 188, 182));
+    centerText(keyHint, popX + popW / 2.0f, popY + popH - 16.0f);
+    window.draw(keyHint);
+}
+
+// draw level background, HUD, graph, side panel, and active popups
 void LevelScreen::draw(sf::RenderWindow& window) const
 {
     if (bgLoaded)
@@ -4497,6 +4832,11 @@ void LevelScreen::draw(sf::RenderWindow& window) const
             resultView.draw(window);
         }
     }
+
+    if (showInstructions)
+    {
+        drawInstructionPopup(window);
+    }
 }
 
 int LevelScreen::getAction() const
@@ -4507,6 +4847,8 @@ int LevelScreen::getAction() const
 void LevelScreen::resetAction()
 {
     action = LEVEL_ACTION_NONE;
+    completedThisSession = false;
+    bestStarsEarned = 0;
 }
 
 bool LevelScreen::isLevelCompleted() const
@@ -4517,4 +4859,33 @@ bool LevelScreen::isLevelCompleted() const
 int LevelScreen::getEarnedStars() const
 {
     return bestStarsEarned;
+}
+
+bool LevelScreen::isFailureScreenShown() const
+{
+    if (hasError)
+    {
+        return false;
+    }
+    if (currentLevelKind == LEVEL_MAXFLOW)
+    {
+        return (logic52 != nullptr && logic52->getStatus() == STATUS_LOST);
+    }
+    if (currentLevelKind == LEVEL_CUTPOINTS)
+    {
+        return (logic51 != nullptr && logic51->getStatus() == STATUS_LOST);
+    }
+    if (currentLevelKind == LEVEL_DIJKSTRA)
+    {
+        return (logic21 != nullptr && logic21->getStatus() == STATUS_LOST);
+    }
+    if (currentLevelKind == LEVEL_BELLMAN)
+    {
+        return (logic22 != nullptr && logic22->getStatus() == STATUS_LOST);
+    }
+    if (currentLevelKind == LEVEL_TRAVERSAL)
+    {
+        return (logic12 != nullptr && logic12->getStatus() == STATUS_LOST);
+    }
+    return (logic != nullptr && logic->getStatus() == STATUS_LOST);
 }

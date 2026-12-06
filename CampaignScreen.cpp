@@ -3,7 +3,7 @@
 #include <iostream>
 using namespace std;
 
-void CampaignScreen::initEmpty()
+void CampaignScreen::initializeEmpty()
 {
     windowW = 1280.0f;
     windowH = 720.0f;
@@ -62,6 +62,7 @@ void CampaignScreen::clearMemory()
     stopCount = 0;
 }
 
+// setup map coordinates, route line, and 10 level stops
 void CampaignScreen::allocateMapData()
 {
     clearMemory();
@@ -156,6 +157,7 @@ CampaignScreen::~CampaignScreen()
     clearMemory();
 }
 
+// position fixed top header, bottom bar, and back button
 void CampaignScreen::setupFixedUI()
 {
     topBarH = windowH * 0.115f;
@@ -186,6 +188,7 @@ void CampaignScreen::setupFixedUI()
     centerText(backButtonText, btnX + btnW / 2.0f, btnY + btnH / 2.0f);
 }
 
+// keep vertical scroll inside map bounds
 void CampaignScreen::clampScroll()
 {
     if (scrollY < 0.0f)
@@ -203,6 +206,7 @@ sf::Vector2f CampaignScreen::mapToScreen(sf::Vector2f mapPt) const
     return sf::Vector2f(mapPt.x * mapScale, mapPt.y * mapScale - scrollY);
 }
 
+// get clickable info card box next to a stop
 sf::FloatRect CampaignScreen::getStopPlateRect(int index) const
 {
     if (index < 0 || index >= stopCount || stopMapPos == nullptr || stopLabelLeft == nullptr)
@@ -226,6 +230,7 @@ sf::FloatRect CampaignScreen::getStopPlateRect(int index) const
     return sf::FloatRect(px, py, plateW, plateH);
 }
 
+// check if mouse is over a stop ring or its card
 int CampaignScreen::hitTestStop(sf::Vector2f mouse) const
 {
     // Ignore clicks over fixed top header or bottom bar
@@ -290,6 +295,7 @@ int CampaignScreen::getStopStars(int index) const
     return scoreManager->getBestStars(index);
 }
 
+// scroll map to center the first unplayed stop
 void CampaignScreen::focusActiveStop()
 {
     // Scroll so the first AVAILABLE stop is centered on screen; otherwise Vault District at the bottom
@@ -427,6 +433,7 @@ void CampaignScreen::update()
     clampScroll();
 }
 
+// draw thick route segment with rounded joints
 void CampaignScreen::drawThickLine(sf::RenderWindow& window, sf::Vector2f p1, sf::Vector2f p2, float thickness, sf::Color color) const
 {
     float dx = p2.x - p1.x;
@@ -458,6 +465,7 @@ void CampaignScreen::drawThickLine(sf::RenderWindow& window, sf::Vector2f p1, sf
     window.draw(cap2);
 }
 
+// draw green checkmark inside completed stop
 void CampaignScreen::drawCheckMark(sf::RenderWindow& window, sf::Vector2f center, float size, sf::Color color) const
 {
     sf::Vector2f pA(center.x - size * 0.48f, center.y + size * 0.04f);
@@ -469,6 +477,7 @@ void CampaignScreen::drawCheckMark(sf::RenderWindow& window, sf::Vector2f center
     drawThickLine(window, pB, pC, thick, color);
 }
 
+// draw padlock icon inside locked stop
 void CampaignScreen::drawPadlock(sf::RenderWindow& window, sf::Vector2f center, float size, sf::Color color) const
 {
     // Shackle (upper outline rectangle)
@@ -492,6 +501,7 @@ void CampaignScreen::drawPadlock(sf::RenderWindow& window, sf::Vector2f center, 
     window.draw(body);
 }
 
+// draw mini star icon on completed level plate
 void CampaignScreen::drawMiniStar(sf::RenderWindow& window, float cx, float cy, float outerR, bool filled) const
 {
     sf::ConvexShape star(10);
@@ -520,6 +530,7 @@ void CampaignScreen::drawMiniStar(sf::RenderWindow& window, float cx, float cy, 
     window.draw(star);
 }
 
+// draw start and goal markers on the map
 void CampaignScreen::drawTerminal(sf::RenderWindow& window, sf::Vector2f mapPt, string labelText, sf::Color ringCol) const
 {
     sf::Vector2f p = mapToScreen(mapPt);
@@ -569,6 +580,7 @@ void CampaignScreen::drawTerminal(sf::RenderWindow& window, sf::Vector2f mapPt, 
     window.draw(lbl);
 }
 
+// draw scrollable city map, route, stop plates, and fixed bars
 void CampaignScreen::draw(sf::RenderWindow& window) const
 {
     // 1. Scrollable city map background (scaled to window width, vertical scroll only)
