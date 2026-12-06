@@ -1,4 +1,5 @@
 #include <SFML/Graphics.hpp>
+#include <SFML/Audio.hpp>
 #include <iostream>
 #include "StartupScreen.h"
 #include "MainMenuScreen.h"
@@ -40,6 +41,13 @@ int main()
     if (!startup.load() || !menu.load() || !campaign.load() || !levelScreen.load())
     {
         return 1;
+    }
+
+    sf::Music gameMusic;
+    if (gameMusic.openFromFile("assets/audio/audio_trimmed.wav"))
+    {
+        gameMusic.setLoop(true);
+        gameMusic.play();
     }
 
     ScoreManager scoreManager;
