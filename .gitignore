@@ -11,3 +11,4 @@ Release/
 *.vcxproj*
 
 *.dll
+*.exe
