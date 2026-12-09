@@ -21,7 +21,7 @@
 
 You have breached the vault, and the city-wide alarm is active. Districts are **vertices**, streets are **edges**, and your objective is to escape from the **Vault District** to the **Airfield** by clearing **10 interactive missions across 5 acts** — tracing, validating, and applying core graph algorithms step by step.
 
-- **Course:** Design and Analysis of Algorithms (Deliverable 02)
+- **Course:** Data Structures (Semester Project - Deliverable 02)
 - **Team:** Mehreen Mahmud (`24I-3122`) · Minaal Mohsin (`25I-3054`)
 
 ---
