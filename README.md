@@ -122,11 +122,10 @@ Vault-Heist-II/
 │   ├── Level11Test.cpp … Level52Test.cpp # Automated algorithm & gameplay test suites
 │   ├── run_tests.ps1                     # One-command build & run script for all suites
 │   └── checklists/                       # Manual QA & verification checklists
-├── docs/                                 # Developer manual, reports & walkthrough PDFs
-│   ├── USER_MANUAL.md
+├── docs/                                 # Reports & solution manual (PDFs)
 │   ├── DS_deliverable2_Project_Report.pdf
 │   ├── DS_Deliverable2_Test_Report.pdf
-│   └── Vault_Heist_II_Complete_Walkthrough.pdf
+│   └── Solution_Manual.pdf
 ├── campaign_progress.txt                 # Saved best star ratings per mission
 └── README.md
 ```
@@ -205,8 +204,9 @@ Each test binary outputs `[PASS]` / `[FAIL]` lines and a final summary (run from
 
 ## Documentation
 
-Additional guides, reports, and QA checklists live in [`docs/`](docs/) and [`tests/checklists/`](tests/checklists/):
+Project reports, the mission solution manual, and QA checklists live in [`docs/`](docs/) and [`tests/checklists/`](tests/checklists/):
 
+- [Solution Manual (PDF)](docs/Solution_Manual.pdf)
 - [Project Report (PDF)](docs/DS_deliverable2_Project_Report.pdf)
 - [Test Report (PDF)](docs/DS_Deliverable2_Test_Report.pdf)
 

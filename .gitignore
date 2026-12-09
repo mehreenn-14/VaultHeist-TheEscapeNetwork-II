@@ -16,3 +16,7 @@ tests/bin/
 *.vcxproj*
 *.dll
 *.exe
+
+# Keep developer guide local only (not tracked on GitHub)
+USER_MANUAL.md
+docs/USER_MANUAL.md
