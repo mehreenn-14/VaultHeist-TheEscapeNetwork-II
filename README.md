@@ -207,10 +207,8 @@ Each test binary outputs `[PASS]` / `[FAIL]` lines and a final summary (run from
 
 Additional guides, reports, and QA checklists live in [`docs/`](docs/) and [`tests/checklists/`](tests/checklists/):
 
-- [Developer User Manual & Code Walkthrough](docs/USER_MANUAL.md)
 - [Project Report (PDF)](docs/DS_deliverable2_Project_Report.pdf)
 - [Test Report (PDF)](docs/DS_Deliverable2_Test_Report.pdf)
-- [Complete Walkthrough (PDF)](docs/Vault_Heist_II_Complete_Walkthrough.pdf)
 
 ---
 
