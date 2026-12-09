@@ -1,3 +1,4 @@
+# Visual Studio & build outputs
 .vs/
 *.user
 *.suo
@@ -7,8 +8,11 @@ x64/
 x86/
 Debug/
 Release/
+Vault-Heist-II/
+tests/bin/
+
+# Local Visual Studio solution/project overrides & binaries
 *.slnx
 *.vcxproj*
-
 *.dll
 *.exe
